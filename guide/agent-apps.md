@@ -97,7 +97,9 @@ Important details for Grok Build:
 
 Gemini CLI receives the skill, the MCP server, and the guard hook on its `BeforeTool` event (`read_file`, `write_file`, `replace`, and `run_shell_command`).
 
-**Verification note:** Installing, updating, and removing the extension were verified with Gemini CLI. A Gemini CLI session with BlindDrop has not been run yet.
+If the Gemini CLI line says BlindDrop could not read its integration status, update Gemini CLI: version 0.39.1 prints no extension list to a program that runs it, so BlindDrop cannot tell whether its extension is installed (0.36.0 and 0.72.0 do).
+
+**Verification note:** Installing, updating, and removing the extension were verified with Gemini CLI 0.36.0. A Gemini CLI session with BlindDrop has not been run yet.
 
 ## Other agent apps
 
