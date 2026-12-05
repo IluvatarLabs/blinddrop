@@ -135,7 +135,8 @@ default_tools_approval_mode = &quot;approve&quot;</code></pre></div>
 <li>Approve BlindDrop's tools when Gemini CLI asks.</li>
 </ol>
 <p>Gemini CLI receives the skill, the MCP server, and the guard hook on its <code>BeforeTool</code> event (<code>read_file</code>, <code>write_file</code>, <code>replace</code>, and <code>run_shell_command</code>).</p>
-<p><strong>Verification note:</strong> Installing, updating, and removing the extension were verified with Gemini CLI. A Gemini CLI session with BlindDrop has not been run yet.</p>
+<p>If the Gemini CLI line says BlindDrop could not read its integration status, update Gemini CLI: version 0.39.1 prints no extension list to a program that runs it, so BlindDrop cannot tell whether its extension is installed (0.36.0 and 0.72.0 do).</p>
+<p><strong>Verification note:</strong> Installing, updating, and removing the extension were verified with Gemini CLI 0.36.0. A Gemini CLI session with BlindDrop has not been run yet.</p>
 <h2 id="other-agent-apps">Other agent apps<a class="anchor" href="#other-agent-apps" aria-label="Link to Other agent apps">#</a></h2>
 <p>For any agent app that supports local stdio MCP servers and is not managed directly by Settings:</p>
 <ol>
