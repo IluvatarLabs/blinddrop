@@ -77,12 +77,14 @@
 <li>Unzip it and move <strong>BlindDrop.app</strong> into <code>/Applications</code>.</li>
 <li>Open <strong>BlindDrop.app</strong>.</li>
 </ol>
+<p>Or install it with <a href="https://brew.sh" target="_blank" rel="noopener noreferrer">Homebrew</a>, which puts the same signed app in <code>/Applications</code>:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">brew install --cask iluvatarlabs/tap/blinddrop</code></pre></div>
 <div class="callout callout-note" role="note"><div class="callout-title">Note</div><p><strong>Signed and notarized:</strong> From 0.7.0, <strong>BlindDrop.app</strong> is signed with Developer ID and notarized by Apple. Earlier releases are not; if macOS blocks one of those, see <a href="../troubleshooting/#macos-blocks-opening-blinddrop-unidentified-developer">Troubleshooting</a>.</p></div>
 <h3 id="upgrading-the-mac-app">Upgrading the Mac app<a class="anchor" href="#upgrading-the-mac-app" aria-label="Link to Upgrading the Mac app">#</a></h3>
 <p>Your vaults, connections, and settings live in <code>~/.config/blinddrop/</code> (or wherever you saved your vault files), outside the app bundle.</p>
 <ol>
 <li><strong>Quit</strong> BlindDrop (<code>⌘Q</code>, or right-click the menu-bar icon → <strong>Quit BlindDrop</strong>).</li>
-<li>Replace <code>BlindDrop.app</code> in <code>/Applications</code> with the new download.</li>
+<li>Replace <code>BlindDrop.app</code> in <code>/Applications</code> with the new download (with Homebrew: <code>brew upgrade --cask blinddrop</code>).</li>
 <li>Open BlindDrop again.</li>
 </ol>
 <p>Every launch starts locked and automatically refreshes any installed agent-app integrations to the new version. After an upgrade from an older version, start a new session in your agent app once.</p>
@@ -123,7 +125,7 @@ blinddrop --help</code></pre></div>
 <p>Contributors who want to build the CLI or Mac app from a source checkout can run <code>npm ci &amp;&amp; npm pack</code> for the CLI, or follow <code>desktop/README.md</code> (requires Node 22 for Electron Forge packaging).</p>
 <h2 id="uninstall">Uninstall<a class="anchor" href="#uninstall" aria-label="Link to Uninstall">#</a></h2>
 <ul>
-<li><strong>Mac app:</strong> Quit BlindDrop, remove any installed agent integrations from <strong>Settings → Sessions → Remove</strong>, and drag <code>BlindDrop.app</code> to the Trash.</li>
+<li><strong>Mac app:</strong> Quit BlindDrop, remove any installed agent integrations from <strong>Settings → Sessions → Remove</strong>, and drag <code>BlindDrop.app</code> to the Trash (with Homebrew: <code>brew uninstall --cask blinddrop</code>).</li>
 <li><strong>Linux app:</strong> Quit BlindDrop, remove integrations from <strong>Settings → Sessions → Remove</strong>, then run <code>sudo apt remove blinddrop</code> (or delete the unzipped folder).</li>
 <li><strong>Windows app:</strong> Quit BlindDrop, remove integrations from <strong>Settings → Sessions → Remove</strong>, and delete the unzipped folder.</li>
 <li><strong>CLI:</strong></li>
