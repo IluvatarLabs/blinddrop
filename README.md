@@ -34,7 +34,7 @@ Giving an agent an API key, in a `.env` file, a shell variable or a prompt, give
 
 **Desktop app (recommended).** Download it from the [latest release](https://github.com/IluvatarLabs/blinddrop/releases/latest). The app carries its own runtime, so it needs no Node.js, command-line tool or `PATH` setup.
 
-- **Mac (Apple silicon):** unzip `BlindDrop-darwin-arm64-0.7.0.zip`, move **BlindDrop.app** to Applications and open it. It is signed with Developer ID and notarized by Apple, and checks for updates itself.
+- **Mac (Apple silicon):** unzip `BlindDrop-darwin-arm64-0.7.0.zip`, move **BlindDrop.app** to Applications and open it, or install it with Homebrew: `brew install --cask iluvatarlabs/tap/blinddrop`. It is signed with Developer ID and notarized by Apple, and checks for updates itself.
 - **Linux (`x86_64`, early):** download `blinddrop_0.7.0_amd64.deb` and install it with `sudo apt install ./blinddrop_0.7.0_amd64.deb`. A portable `BlindDrop-linux-x64-0.7.0.zip` is also attached, but it does not start as downloaded on Ubuntu (seen on 26.04), so use the `.deb` there. Used so far on one Ubuntu 26.04 desktop (GNOME on Wayland) with Claude Code; [Install](guide/install.md#linux-desktop-app-deb--zip) lists what is not yet tested on Linux.
 - **Windows (`x64`, experimental):** a portable `BlindDrop-win32-x64-0.7.0.zip` that has never been run on Windows. There, agent apps get BlindDrop's tools without the guard hook that steers them away from BlindDrop's own files, and running programs through BlindDrop (`run --app`) is not available yet. Testers are welcome on [Issues](https://github.com/IluvatarLabs/blinddrop/issues).
 

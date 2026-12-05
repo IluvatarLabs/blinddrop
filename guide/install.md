@@ -12,6 +12,12 @@ An optional command-line package (`blinddrop`) is available for terminal-only se
 2. Unzip it and move **BlindDrop.app** into `/Applications`.
 3. Open **BlindDrop.app**.
 
+Or install it with [Homebrew](https://brew.sh), which puts the same signed app in `/Applications`:
+
+```sh
+brew install --cask iluvatarlabs/tap/blinddrop
+```
+
 > [!NOTE]
 > **Signed and notarized:** From 0.7.0, **BlindDrop.app** is signed with Developer ID and notarized by Apple. Earlier releases are not; if macOS blocks one of those, see [Troubleshooting](troubleshooting.md#macos-blocks-opening-blinddrop-unidentified-developer).
 
@@ -20,7 +26,7 @@ An optional command-line package (`blinddrop`) is available for terminal-only se
 Your vaults, connections, and settings live in `~/.config/blinddrop/` (or wherever you saved your vault files), outside the app bundle.
 
 1. **Quit** BlindDrop (`⌘Q`, or right-click the menu-bar icon → **Quit BlindDrop**).
-2. Replace `BlindDrop.app` in `/Applications` with the new download.
+2. Replace `BlindDrop.app` in `/Applications` with the new download (with Homebrew: `brew upgrade --cask blinddrop`).
 3. Open BlindDrop again.
 
 Every launch starts locked and automatically refreshes any installed agent-app integrations to the new version. After an upgrade from an older version, start a new session in your agent app once.
@@ -95,7 +101,7 @@ Contributors who want to build the CLI or Mac app from a source checkout can run
 
 ## Uninstall
 
-- **Mac app:** Quit BlindDrop, remove any installed agent integrations from **Settings → Sessions → Remove**, and drag `BlindDrop.app` to the Trash.
+- **Mac app:** Quit BlindDrop, remove any installed agent integrations from **Settings → Sessions → Remove**, and drag `BlindDrop.app` to the Trash (with Homebrew: `brew uninstall --cask blinddrop`).
 - **Linux app:** Quit BlindDrop, remove integrations from **Settings → Sessions → Remove**, then run `sudo apt remove blinddrop` (or delete the unzipped folder).
 - **Windows app:** Quit BlindDrop, remove integrations from **Settings → Sessions → Remove**, and delete the unzipped folder.
 - **CLI:**
