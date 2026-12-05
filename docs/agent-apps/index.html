@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connecting agent apps — BlindDrop</title>
+<meta name="description" content="Claude Code, Codex, Grok Build, Gemini CLI, other MCP hosts, plugins, and guard hooks.">
+<link rel="icon" type="image/png" href="../assets/app.png">
+<link rel="stylesheet" href="../styles.css">
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem("blinddrop-docs-theme");
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  } catch {}
+})();
+</script>
+</head>
+<body data-rel-prefix="../">
+<header class="topbar">
+  <div class="topbar-left">
+    <a class="brand" href="../">
+      <img src="../assets/app.png" width="24" height="24" alt="" class="brand-icon">
+      <span>BlindDrop</span>
+    </a>
+    <span class="topbar-sep" aria-hidden="true"></span>
+    <a class="topbar-docs" href="../">Documentation</a>
+  </div>
+  <div class="topbar-right">
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop/releases/latest" target="_blank" rel="noopener noreferrer">Download</a>
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch color theme" title="Switch color theme">Theme</button>
+  </div>
+</header>
+
+<details class="mobile-nav">
+  <summary>Browse documentation</summary>
+  <div class="mobile-nav-inner">
+    <nav aria-label="Documentation"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/" class="active" aria-current="page">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </div>
+</details>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation">
+    <div class="search-wrap">
+      <label class="sr-only" for="docs-search">Search documentation</label>
+      <input type="search" id="docs-search" placeholder="Search docs (/)" autocomplete="off" spellcheck="false">
+      <div class="search-results" id="search-results" hidden></div>
+    </div>
+    <nav class="nav-list" id="nav-list"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/" class="active" aria-current="page">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </aside>
+
+  <main class="content">
+    
+    <article class="article">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="../">Docs</a>
+        <span aria-hidden="true">/</span>
+        <span>Connecting agent apps</span>
+      </nav>
+      <header class="article-head">
+        <h1>Connecting agent apps</h1>
+        <p class="article-summary">Claude Code, Codex, Grok Build, Gemini CLI, other MCP hosts, plugins, and guard hooks.</p>
+        <div class="article-meta">
+          <span>Source: <code>guide/agent-apps.md</code></span>
+          <a href="https://github.com/IluvatarLabs/blinddrop/edit/main/guide/agent-apps.md" target="_blank" rel="noopener noreferrer">Edit on GitHub</a>
+        </div>
+      </header>
+      <div class="prose"><p>BlindDrop connects to coding agents through a local stdio MCP server (<code>blinddrop agent</code>) bundled inside <code>BlindDrop.app</code>.</p>
+<p>Once you connect an agent app in <strong>Settings → Sessions</strong>, you do not need to copy tokens, edit ports, or reload your host when you lock, unlock, or edit connections.</p>
+<h2 id="supported-agent-apps">Supported agent apps<a class="anchor" href="#supported-agent-apps" aria-label="Link to Supported agent apps">#</a></h2>
+<p>Open <strong>Settings</strong> (<code>⌘,</code>) → <strong>Sessions</strong> in <strong>BlindDrop.app</strong>.</p>
+<div class="table-wrap"><table><thead><tr><th>Agent app</th><th>Setup method</th><th>What it installs</th><th>Session status</th></tr></thead><tbody><tr><td><strong>Claude Code</strong></td><td><strong>Install</strong> in Settings → Sessions</td><td>Skill, MCP server, guard hook</td><td>Verified in real sessions on macOS and Linux</td></tr><tr><td><strong>Codex</strong> (Mac app or local CLI)</td><td><strong>Install</strong> in Settings → Sessions</td><td>Skill, MCP server, guard hook (shell commands only)</td><td>Verified in real sessions on macOS; not yet on Linux</td></tr><tr><td><strong>Grok Build</strong> (formerly Cursor)</td><td><strong>Install</strong> in Settings → Sessions</td><td>Skill, MCP server (no guard hook)</td><td>Plugin, skill, and MCP handshake verified in Grok Build 3.33.23; live model turn not run</td></tr><tr><td><strong>Gemini CLI</strong></td><td><strong>Install</strong> in Settings → Sessions</td><td>Skill, MCP server, guard hook</td><td>Install/update/remove verified with Gemini CLI; live model session not run</td></tr><tr><td><strong>Other agent apps</strong></td><td><strong>Copy MCP settings</strong> in Settings → Sessions</td><td>MCP server + instructions (no skill or guard hook)</td><td>Configuration checked on VS Code and Claude Desktop, MCP handshake on Kiro; live model turns not run</td></tr></tbody></table></div>
+<p>On Windows, <strong>Install</strong> adds only the skill and the MCP server for any agent app, with no guard hook, and agents are not given a <code>run --app</code> command: running programs and SDKs through BlindDrop is not available on Windows yet.</p>
+<p>For all four managed hosts, BlindDrop uses each host's own plugin, extension, or local plugin folder and leaves your unrelated plugins, skills, MCP servers, and settings untouched. Every launch of <strong>BlindDrop.app</strong> refreshes installed integrations automatically (and retries failed refreshes every 5 minutes), so moving or upgrading the app keeps them working.</p>
+<h2 id="claude-code">Claude Code<a class="anchor" href="#claude-code" aria-label="Link to Claude Code">#</a></h2>
+<ol>
+<li>Open <strong>Settings → Sessions</strong> and click <strong>Install</strong> next to <strong>Claude Code</strong>.</li>
+<li>Start a new Claude Code session or run <code>/reload-plugins</code>.</li>
+<li>Approve BlindDrop's tools when Claude Code asks.</li>
+</ol>
+<h3 id="pre-approve-tools-and-add-deny-rules-optional">Pre-approve tools and add deny rules (optional)<a class="anchor" href="#pre-approve-tools-and-add-deny-rules-optional" aria-label="Link to Pre-approve tools and add deny rules (optional)">#</a></h3>
+<p>BlindDrop never writes to <code>~/.claude/settings.json</code> — permissions belong to your host. To allow BlindDrop's MCP tools without being prompted every time and add a host-level deny rule blocking direct reads of BlindDrop's config folder (including <code>@</code>-file mentions that hooks do not see), merge this into <code>~/.claude/settings.json</code>:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">json</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-json">{
+  &quot;permissions&quot;: {
+    &quot;allow&quot;: [
+      &quot;mcp__plugin_blinddrop_blinddrop__*&quot;
+    ],
+    &quot;deny&quot;: [
+      &quot;Read(~/.config/blinddrop/**)&quot;,
+      &quot;Edit(~/.config/blinddrop/**)&quot;
+    ]
+  }
+}</code></pre></div>
+<div class="callout callout-note" role="note"><div class="callout-title">Note</div><p>If you use <code>blinddrop run --app</code> inside Claude Code's sandboxed Bash, the <code>Read(~/.config/blinddrop/**)</code> deny rule and Bash's loopback network restriction can prevent <code>run --app</code> from reading <code>session.json</code> or reaching BlindDrop's local port. See <a href="../programs-and-sdks/#sandboxed-shells">Programs and SDKs</a>.</p></div>
+<h3 id="loading-the-plugin-from-a-plugin-directory">Loading the plugin from a plugin directory<a class="anchor" href="#loading-the-plugin-from-a-plugin-directory" aria-label="Link to Loading the plugin from a plugin directory">#</a></h3>
+<p>You can also load BlindDrop's plugin directly from a local checkout or plugin directory:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">claude --plugin-dir /path/to/blinddrop/plugin</code></pre></div>
+<p>Its launcher script (<code>scripts/blinddrop.sh</code>) automatically looks for:</p>
+<ol>
+<li>The runtime bundled inside <code>/Applications/BlindDrop.app</code> or <code>~/Applications/BlindDrop.app</code> on macOS, or <code>/usr/lib/blinddrop</code>, <code>/opt/BlindDrop</code>, or <code>~/.local/opt/BlindDrop</code> on Linux.</li>
+<li>A <code>blinddrop</code> CLI on your <code>PATH</code> (with Node <code>22.13+</code> or <code>23.5+</code>).</li>
+<li>Otherwise it reports that BlindDrop is not installed.</li>
+</ol>
+<p><strong>Settings → Sessions</strong> detects a Claude Code copy installed from another marketplace or directory and does not offer a second install (which would list BlindDrop's tools twice).</p>
+<h2 id="codex">Codex<a class="anchor" href="#codex" aria-label="Link to Codex">#</a></h2>
+<ol>
+<li>Open <strong>Settings → Sessions</strong> and click <strong>Install</strong> next to <strong>Codex</strong>.</li>
+<li>Start a new Codex session.</li>
+<li>Review the plugin and its guard hook when Codex asks. Codex asks you to review again whenever the plugin changes (for example, after an upgrade or moving <code>BlindDrop.app</code>).</li>
+<li>Approve BlindDrop's tools when Codex asks, or pre-approve them in <code>~/.codex/config.toml</code>:</li>
+</ol>
+<div class="code-block"><div class="code-head"><span class="code-lang">toml</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-toml">[plugins.&quot;blinddrop@blinddrop-desktop&quot;.mcp_servers.blinddrop]
+default_tools_approval_mode = &quot;approve&quot;</code></pre></div>
+<h2 id="grok-build-formerly-cursor">Grok Build (formerly Cursor)<a class="anchor" href="#grok-build-formerly-cursor" aria-label="Link to Grok Build (formerly Cursor)">#</a></h2>
+<ol>
+<li>Open <strong>Settings → Sessions</strong> and click <strong>Install</strong> next to <strong>Grok Build</strong>.</li>
+<li>Restart Grok Build or run <strong>Developer: Reload Window</strong>.</li>
+<li>Approve BlindDrop's tools when Grok Build asks.</li>
+</ol>
+<p>Important details for Grok Build:</p>
+<ul>
+<li><strong>What it covers:</strong> BlindDrop copies its local plugin into <code>~/.cursor/plugins/local/blinddrop</code>, which is read by <strong>Grok Build's editor</strong> and the <strong>legacy Cursor CLI</strong> (<code>cursor-agent</code>). Grok Build's standalone terminal app (<code>grok</code>) reads <code>~/.grok/plugins/</code> instead and is not configured by BlindDrop.</li>
+<li><strong>No guard hook:</strong> BlindDrop does not currently install its guard hook into Grok Build's local plugin folder.</li>
+<li><strong>Enterprise plans:</strong> An administrator must enable <strong>Allow local plugin imports</strong> (<strong>Dashboard → Settings → Marketplace and plugins</strong>).</li>
+<li><strong>If Claude Code is also installed:</strong> Grok Build's <strong>Include Third-Party Plugins, Skills, and Other Configs</strong> setting is on by default and can load BlindDrop from your Claude Code installation. With both copies installed, Grok Build may start only Claude Code's copy. You only need this separate copy if you turn third-party imports off or remove Claude Code's integration.</li>
+<li><strong>Verification note:</strong> Local plugin loading, skill loading, and the <code>blinddrop agent</code> MCP handshake (<code>initialize</code> and <code>tools/list</code>) were verified in Grok Build 3.33.23; a live model turn requires signing in to Grok Build.</li>
+</ul>
+<h2 id="gemini-cli">Gemini CLI<a class="anchor" href="#gemini-cli" aria-label="Link to Gemini CLI">#</a></h2>
+<ol>
+<li>Open <strong>Settings → Sessions</strong> and click <strong>Install</strong> next to <strong>Gemini CLI</strong> (runs <code>gemini extensions link</code> against BlindDrop's staged extension folder).</li>
+<li>Start a new Gemini CLI session.</li>
+<li>Approve BlindDrop's tools when Gemini CLI asks.</li>
+</ol>
+<p>Gemini CLI receives the skill, the MCP server, and the guard hook on its <code>BeforeTool</code> event (<code>read_file</code>, <code>write_file</code>, <code>replace</code>, and <code>run_shell_command</code>).</p>
+<p><strong>Verification note:</strong> Installing, updating, and removing the extension were verified with Gemini CLI. A Gemini CLI session with BlindDrop has not been run yet.</p>
+<h2 id="other-agent-apps">Other agent apps<a class="anchor" href="#other-agent-apps" aria-label="Link to Other agent apps">#</a></h2>
+<p>For any agent app that supports local stdio MCP servers and is not managed directly by Settings:</p>
+<ol>
+<li>Open <strong>Settings → Sessions</strong>.</li>
+<li>Under <strong>Other agent apps</strong>, click <strong>Copy MCP settings</strong>. This copies a standard <code>mcpServers</code> JSON block pointing directly at your installed <code>BlindDrop.app</code> executable and bundled runtime (<code>ELECTRON_RUN_AS_NODE=1</code>) — no CLI on <code>PATH</code> needed.</li>
+<li>Paste the entry into your agent app's MCP config file:</li>
+</ol>
+<div class="table-wrap"><table><thead><tr><th>Agent app</th><th>Config location</th><th>Key to place <code>blinddrop</code> under</th><th>Verified</th></tr></thead><tbody><tr><td><strong>VS Code</strong></td><td>Command Palette → <strong>MCP: Open User Configuration</strong> (<code>~/Library/Application Support/Code/User/mcp.json</code>), or <code>code --add-mcp '&lt;json&gt;'</code> (pass the inner server object with <code>&quot;name&quot;: &quot;blinddrop&quot;</code>, without the <code>mcpServers</code> wrapper)</td><td><code>servers</code> (place the <code>blinddrop</code> entry under <code>servers</code>, not <code>mcpServers</code>; <code>&quot;type&quot;: &quot;stdio&quot;</code> is optional)</td><td><code>code --add-mcp</code> and startup registration verified on VS Code 1.149.0; live chat turn requires GitHub Copilot sign-in</td></tr><tr><td><strong>GitHub Copilot CLI</strong> (also auto-discovered by VS Code)</td><td><code>~/.copilot/mcp-config.json</code></td><td><code>mcpServers</code> (add <code>&quot;type&quot;: &quot;stdio&quot;</code> to the entry)</td><td>Auto-discovery verified on VS Code 1.149.0; live Copilot CLI / chat turn not run</td></tr><tr><td><strong>Claude Desktop</strong></td><td><strong>Settings → Developer → Edit Config</strong> (<code>~/Library/Application Support/Claude/claude_desktop_config.json</code>), then restart</td><td><code>mcpServers</code></td><td>Config schema and startup parse verified on Claude Desktop 18.35363.0; MCP launch waits for account sign-in</td></tr><tr><td><strong>Devin Desktop (formerly Windsurf)</strong></td><td><code>~/.config/devin/mcp_config.json</code></td><td><code>mcpServers</code></td><td>Not yet verified</td></tr><tr><td><strong>Kiro</strong></td><td><code>~/.kiro/settings/mcp.json</code> (do not use <code>kiro --add-mcp</code>, which writes <code>User/mcp.json</code> ignored by Kiro's agent)</td><td><code>mcpServers</code></td><td>Startup load and MCP handshake (<code>initialize</code>, <code>tools/list</code>, 4 tools) verified on Kiro 1.6.32; live model turn requires Kiro sign-in</td></tr><tr><td><strong>Zed</strong></td><td><code>~/.config/zed/settings.json</code> (open via <code>zed: open settings file</code>)</td><td><code>context_servers</code> (place the flat <code>blinddrop</code> entry — <code>command</code>, <code>args</code>, <code>env</code> — directly under <code>context_servers</code>, not under <code>mcpServers</code>)</td><td>Schema and path verified on Zed 1.31.0; live launch not run</td></tr></tbody></table></div>
+<p>These apps receive BlindDrop's MCP tools and built-in MCP server instructions (including the exact <code>run --app</code> command on macOS and Linux), without the skill or guard hook.</p>
+<h2 id="what-happens-when-an-agent-calls-blinddrop">What happens when an agent calls BlindDrop<a class="anchor" href="#what-happens-when-an-agent-calls-blinddrop" aria-label="Link to What happens when an agent calls BlindDrop">#</a></h2>
+<p>The MCP host runs <code>blinddrop agent</code>, which handles the MCP handshake and tool list immediately — even if BlindDrop is locked or closed — and reads <code>~/.config/blinddrop/session.json</code> for each tool call:</p>
+<ul>
+<li><strong>App not running:</strong> When launched from <code>BlindDrop.app</code>'s bundled runtime (or <code>scripts/blinddrop.sh</code>), <code>blinddrop agent</code> launches <code>BlindDrop.app</code> in the background (locked) and waits up to <strong>8 seconds</strong> for its endpoint to start. When launched from a standalone CLI on <code>PATH</code>, it reports <code>BlindDrop is not running.</code></li>
+<li><strong>Vault locked:</strong> The app returns <code>VAULT_LOCKED</code> immediately without sending anything upstream and shows the unlock prompt (or handles Touch ID / Without asking first). <code>blinddrop agent</code> retries the call every second for up to <strong>20 seconds</strong>, stopping at once if the host cancels. If you unlock in time, the original call completes seamlessly.</li>
+<li><strong>Missing connection:</strong> When a task needs a service <code>list_connections</code> does not show, an agent can call <code>request_connection</code> with a bundled template ID (or <code>custom</code>) and a short reason — never an origin, header, or value. BlindDrop brings its window forward as it does for an unlock and opens <strong>New connection</strong> prefilled with that template and the agent's reason once the workspace is showing, nothing else is open, and no unlock is waiting. If BlindDrop is locked or on Welcome, the request waits: that screen shows &quot;An agent asked for a connection to NAME.&quot; with <strong>Dismiss</strong>, and the form opens after you unlock or create a vault. If another dialog is open, the workspace shows the request with the agent's reason, <strong>Add…</strong>, and <strong>Dismiss</strong>, and the form opens once BlindDrop is free. Another call for the same template while one waits changes nothing (for <strong>Custom</strong>, only one with the same reason); at most 50 requests wait. The call returns immediately without reporting whether you save the connection; the request ends when its form opens or you dismiss it, survives a lock, and clears when <strong>Agent access</strong> is turned off or BlindDrop quits. CLI <code>blinddrop serve</code> does not list <code>request_connection</code>.</li>
+<li><strong>Agent access off:</strong> Turning off <strong>Agent access</strong> in <strong>Settings → Sessions</strong> removes <code>session.json</code>, replaces the session token (stopping any running <code>run --app</code> commands), clears waiting connection requests, and causes agent calls to report <code>Agent access is turned off in BlindDrop.</code> without launching the app.</li>
+<li><strong>No accidental replays:</strong> Once a request has been written to the app, BlindDrop never automatically retries an ambiguous failure or timeout.</li>
+</ul>
+<h2 id="what-the-guard-hook-covers">What the guard hook covers<a class="anchor" href="#what-the-guard-hook-covers" aria-label="Link to What the guard hook covers">#</a></h2>
+<p>The guard hook steers agents away from BlindDrop's own files (<code>~/.config/blinddrop/</code>). It denies reads, edits, writes, and shell commands that name that path — even as text (for example, searching source code for <code>.config/blinddrop</code>). It does not block project files such as <code>.env.example</code> or certificates.</p>
+<div class="table-wrap"><table><thead><tr><th>Host</th><th>Tools checked by guard hook</th></tr></thead><tbody><tr><td><strong>Claude Code</strong></td><td><code>Read</code>, <code>Edit</code>, <code>Write</code>, <code>Bash</code></td></tr><tr><td><strong>Codex</strong></td><td>Shell commands only (<code>Bash</code>); Codex sends file edits as <code>apply_patch</code>, which the guard does not inspect</td></tr><tr><td><strong>Gemini CLI</strong></td><td><code>read_file</code>, <code>write_file</code>, <code>replace</code>, <code>run_shell_command</code></td></tr><tr><td><strong>Grok Build</strong></td><td>None</td></tr></tbody></table></div>
+<p>On Windows, no agent app gets the guard hook.</p>
+<p>Hooks are guidance, not a security boundary. See <a href="../overview/#what-blinddrop-does-not-protect-against">Overview</a>.</p>
+<h2 id="manual-cli-mcp-setups-without-the-mac-app">Manual CLI MCP setups (without the Mac app)<a class="anchor" href="#manual-cli-mcp-setups-without-the-mac-app" aria-label="Link to Manual CLI MCP setups (without the Mac app)">#</a></h2>
+<p>If you use the optional CLI without <strong>BlindDrop.app</strong>:</p>
+<ul>
+<li><strong>With <code>blinddrop ui</code> running in your browser:</strong> Configure your host to run <code>blinddrop agent</code> over stdio:</li>
+</ul>
+<div class="code-block"><div class="code-head"><span class="code-lang">json</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;blinddrop&quot;: {
+      &quot;command&quot;: &quot;blinddrop&quot;,
+      &quot;args&quot;: [&quot;agent&quot;]
+    }
+  }
+}</code></pre></div>
+<ul>
+<li><strong>Independently launched HTTP MCP session (no terminal inside the host):</strong> Start a finite session in your own terminal:</li>
+</ul>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop serve --http --allow github --ttl 3600</code></pre></div>
+<p>Unlock at the hidden prompt. BlindDrop prints JSON containing <code>mcpUrl</code>, <code>connections</code>, <code>token</code>, and <code>expiresAt</code>. Configure your Streamable HTTP MCP client with that URL and <code>Authorization: Bearer &lt;token&gt;</code>. Stopping the process or reaching <code>--ttl</code> (1–86,400 seconds; default 3,600) ends the session.</p>
+<ul>
+<li><strong>Terminal-launched stdio MCP session:</strong></li>
+</ul>
+<div class="code-block"><div class="code-head"><span class="code-lang">json</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;blinddrop&quot;: {
+      &quot;command&quot;: &quot;/path/to/.local/bin/blinddrop&quot;,
+      &quot;args&quot;: [&quot;serve&quot;, &quot;--allow&quot;, &quot;github&quot;, &quot;--ttl&quot;, &quot;3600&quot;]
+    }
+  }
+}</code></pre></div>
+<p>Repeat <code>--allow</code> for additional exact connection names (no wildcards). For headless launchers with no controlling terminal, pass the passphrase on an inherited file descriptor using <code>--password-fd 3</code> (no passphrase environment variable is supported).</p></div>
+      
+    <nav class="pager" aria-label="Previous and next pages">
+      <a class="pager-card" href="../services/"><span class="pager-dir">Previous</span><span class="pager-title">Adding services</span></a>
+      <a class="pager-card pager-next" href="../programs-and-sdks/"><span class="pager-dir">Next</span><span class="pager-title">Programs and SDKs</span></a>
+    </nav>
+  
+    </article>
+  
+  </main>
+
+  <aside class="toc" aria-label="On this page"><div class="toc-sticky"><p class="toc-label">On this page</p><nav aria-label="On this page"><ul><li class="toc-l2"><a href="#supported-agent-apps">Supported agent apps</a></li><li class="toc-l2"><a href="#claude-code">Claude Code</a></li><li class="toc-l3"><a href="#pre-approve-tools-and-add-deny-rules-optional">Pre-approve tools and add deny rules (optional)</a></li><li class="toc-l3"><a href="#loading-the-plugin-from-a-plugin-directory">Loading the plugin from a plugin directory</a></li><li class="toc-l2"><a href="#codex">Codex</a></li><li class="toc-l2"><a href="#grok-build-formerly-cursor">Grok Build (formerly Cursor)</a></li><li class="toc-l2"><a href="#gemini-cli">Gemini CLI</a></li><li class="toc-l2"><a href="#other-agent-apps">Other agent apps</a></li><li class="toc-l2"><a href="#what-happens-when-an-agent-calls-blinddrop">What happens when an agent calls BlindDrop</a></li><li class="toc-l2"><a href="#what-the-guard-hook-covers">What the guard hook covers</a></li><li class="toc-l2"><a href="#manual-cli-mcp-setups-without-the-mac-app">Manual CLI MCP setups (without the Mac app)</a></li></ul></nav></div></aside>
+</div>
+
+<script id="docs-search-index" type="application/json">[{"slug":"overview","title":"Overview","summary":"How BlindDrop keeps API keys out of agent context, and where its security boundary ends.","headings":[{"id":"how-it-works","title":"How it works"},{"id":"what-blinddrop-protects-against","title":"What BlindDrop protects against"},{"id":"what-blinddrop-does-not-protect-against","title":"What BlindDrop does not protect against"},{"id":"next-steps","title":"Next steps"}]},{"slug":"install","title":"Install","summary":"Download the desktop app or optional CLI, and review current signing and platform status.","headings":[{"id":"mac-app-recommended","title":"Mac app (recommended)"},{"id":"upgrading-the-mac-app","title":"Upgrading the Mac app"},{"id":"linux-desktop-app-deb-zip","title":"Linux desktop app (.deb / .zip)"},{"id":"windows-desktop-app-early-portable-zip-untested-on-windows","title":"Windows desktop app (early portable .zip, untested on Windows)"},{"id":"optional-cli","title":"Optional CLI"},{"id":"platform-and-license-status","title":"Platform and license status"},{"id":"building-from-source","title":"Building from source"},{"id":"uninstall","title":"Uninstall"},{"id":"next-step","title":"Next step"}]},{"slug":"quick-start","title":"Quick start","summary":"Create a vault, add a service, connect your agent app, and run your first authenticated call.","headings":[{"id":"with-the-mac-app","title":"With the Mac app"},{"id":"1-create-a-vault","title":"1. Create a vault"},{"id":"2-add-a-service","title":"2. Add a service"},{"id":"3-connect-your-agent-app","title":"3. Connect your agent app"},{"id":"4-make-your-first-authenticated-call","title":"4. Make your first authenticated call"},{"id":"daily-routine-from-here","title":"Daily routine from here"},{"id":"with-the-cli-optional","title":"With the CLI (optional)"},{"id":"whats-next","title":"What's next"}]},{"slug":"comparison","title":"How BlindDrop compares","summary":"Path-by-path comparison with 1Password, Sallyport, OneCLI, Infisical Agent Vault, Varlock, 1Claw, Composio, and sandboxes.","headings":[{"id":"the-short-version","title":"The short version"},{"id":"path-by-path-comparison","title":"Path-by-path comparison"},{"id":"cost-custody-and-setup-at-a-glance","title":"Cost, custody, and setup at a glance"},{"id":"tool-by-tool-notes-and-sources","title":"Tool-by-tool notes and sources"},{"id":"1password","title":"1Password"},{"id":"sallyport","title":"Sallyport"},{"id":"onecli","title":"OneCLI"},{"id":"infisical-agent-vault","title":"Infisical Agent Vault"},{"id":"varlock","title":"Varlock"},{"id":"1claw","title":"1Claw"},{"id":"composio","title":"Composio"},{"id":"sandboxed-and-cloud-environments","title":"Sandboxed and cloud environments"},{"id":"where-other-tools-win","title":"Where other tools win"},{"id":"what-blinddrop-does-not-claim-as-proven-yet","title":"What BlindDrop does not claim as proven yet"}]},{"slug":"services","title":"Adding services","summary":"Bundled templates, testing connections, typed secrets, groups, .env import, and Custom definitions.","headings":[{"id":"add-a-service-from-a-template","title":"Add a service from a template"},{"id":"popular-templates","title":"Popular templates"},{"id":"more-templates","title":"More templates"},{"id":"test-a-connection","title":"Test a connection"},{"id":"secrets-fields-and-reuse","title":"Secrets, fields, and reuse"},{"id":"reference-syntax","title":"Reference syntax"},{"id":"import-a-env-file","title":"Import a .env file"},{"id":"organize-with-groups","title":"Organize with groups"},{"id":"custom-connections-and-json-definitions","title":"Custom connections and JSON definitions"},{"id":"example-two-credentials-in-a-json-body","title":"Example: two credentials in a JSON body"},{"id":"mutual-tls-and-private-origins","title":"Mutual TLS and private origins"},{"id":"modal-functions","title":"Modal Functions"}]},{"slug":"agent-apps","title":"Connecting agent apps","summary":"Claude Code, Codex, Grok Build, Gemini CLI, other MCP hosts, plugins, and guard hooks.","headings":[{"id":"supported-agent-apps","title":"Supported agent apps"},{"id":"claude-code","title":"Claude Code"},{"id":"pre-approve-tools-and-add-deny-rules-optional","title":"Pre-approve tools and add deny rules (optional)"},{"id":"loading-the-plugin-from-a-plugin-directory","title":"Loading the plugin from a plugin directory"},{"id":"codex","title":"Codex"},{"id":"grok-build-formerly-cursor","title":"Grok Build (formerly Cursor)"},{"id":"gemini-cli","title":"Gemini CLI"},{"id":"other-agent-apps","title":"Other agent apps"},{"id":"what-happens-when-an-agent-calls-blinddrop","title":"What happens when an agent calls BlindDrop"},{"id":"what-the-guard-hook-covers","title":"What the guard hook covers"},{"id":"manual-cli-mcp-setups-without-the-mac-app","title":"Manual CLI MCP setups (without the Mac app)"}]},{"slug":"programs-and-sdks","title":"Programs and SDKs","summary":"Wrap scripts and official SDKs (including streaming) with run --app and run.","headings":[{"id":"agent-run-commands-run-app","title":"Agent-run commands (run --app)"},{"id":"sandboxed-shells","title":"Sandboxed shells"},{"id":"owner-terminal-commands-run","title":"Owner-terminal commands (run)"},{"id":"runnable-examples","title":"Runnable examples"},{"id":"ordinary-http-client","title":"Ordinary HTTP client"},{"id":"official-anthropic-sdk-with-streaming","title":"Official Anthropic SDK with streaming"},{"id":"what-fits-and-what-does-not","title":"What fits, and what does not"}]},{"slug":"unlocking-and-locking","title":"Unlocking, Touch ID, and locking","summary":"Multiple vaults, Passphrase / Touch ID / Without asking modes, and automatic locking.","headings":[{"id":"multiple-vaults","title":"Multiple vaults"},{"id":"unlocking-vaults","title":"Unlocking vaults"},{"id":"when-an-agent-calls-a-locked-connection","title":"When an agent calls a locked connection"},{"id":"unlock-modes-desktop-app","title":"Unlock modes (desktop app)"},{"id":"how-touch-id-and-without-asking-behave","title":"How Touch ID and Without asking behave"},{"id":"automatic-locking-desktop-app","title":"Automatic locking (desktop app)"},{"id":"per-vault-overrides","title":"Per-vault overrides"},{"id":"lock-all-closing-the-window-and-quit","title":"Lock All, closing the window, and Quit"}]},{"slug":"oauth","title":"OAuth sign-ins","summary":"Browser PKCE consent with Save and connect, provider notes, token rotation, and CLI login.","headings":[{"id":"what-the-provider-needs","title":"What the provider needs"},{"id":"sign-in-from-the-app","title":"Sign in from the app"},{"id":"behavior-during-sign-in","title":"Behavior during sign-in"},{"id":"re-authorizing-with-sign-in-again","title":"Re-authorizing with Sign in again…"},{"id":"provider-setup-notes","title":"Provider setup notes"},{"id":"github-oauth-app","title":"GitHub (OAuth app)"},{"id":"google-apis","title":"Google APIs"},{"id":"dropbox","title":"Dropbox"},{"id":"token-caching-rotation-and-errors","title":"Token caching, rotation, and errors"},{"id":"cli-oauth-login","title":"CLI OAuth login"}]},{"slug":"backup-and-recovery","title":"Vaults, backup, and recovery","summary":"Vault file locations, setup backups, fresh-install restore, passphrase changes, and Activity.","headings":[{"id":"where-blinddrop-stores-its-files","title":"Where BlindDrop stores its files"},{"id":"back-up-your-entire-setup","title":"Back up your entire setup"},{"id":"restore-a-setup-backup","title":"Restore a setup backup"},{"id":"export-a-single-encrypted-vault","title":"Export a single encrypted vault"},{"id":"locate-a-moved-vault-file","title":"Locate a moved vault file"},{"id":"change-a-vault-passphrase","title":"Change a vault passphrase"},{"id":"in-the-mac-app-or-browser-ui","title":"In the Mac app or browser UI"},{"id":"with-the-cli","title":"With the CLI"},{"id":"if-you-forget-a-passphrase","title":"If you forget a passphrase"},{"id":"activity-log","title":"Activity log"}]},{"slug":"troubleshooting","title":"Troubleshooting","summary":"Fixes organized by error code and symptom.","headings":[{"id":"macos-blocks-opening-blinddrop-unidentified-developer","title":"macOS blocks opening BlindDrop (\"unidentified developer\")"},{"id":"agent-returns-vaultlocked-or-timed-out-waiting-for-unlock","title":"Agent returns VAULT_LOCKED or timed out waiting for unlock"},{"id":"agent-says-agent-access-is-turned-off-in-blinddrop","title":"Agent says \"Agent access is turned off in BlindDrop\""},{"id":"agent-says-blinddrops-agent-endpoint-did-not-start-within-8-seconds-or-blinddrop-is-not-running","title":"Agent says \"BlindDrop's agent endpoint did not start within 8 seconds\" or \"BlindDrop is not running\""},{"id":"connection-fails-with-secretinvalid","title":"Connection fails with SECRET_INVALID"},{"id":"oauth-connection-fails-with-signinrefused-or-provider-returned-no-refresh-token","title":"OAuth connection fails with SIGN_IN_REFUSED or \"provider returned no refresh token\""},{"id":"request-fails-with-responseblocked","title":"Request fails with RESPONSE_BLOCKED"},{"id":"agent-does-not-see-blinddrops-tools-or-sees-them-twice","title":"Agent does not see BlindDrop's tools — or sees them twice"},{"id":"run-app-fails-inside-claude-code-or-codex","title":"run --app fails inside Claude Code or Codex"},{"id":"portunavailable-error","title":"PORT_UNAVAILABLE error"},{"id":"modal-connection-fails-with-upstreamerror-or-unsupportedoperation","title":"Modal connection fails with UPSTREAM_ERROR or UNSUPPORTED_OPERATION"},{"id":"a-registered-vault-shows-file-missing","title":"A registered vault shows \"File missing\""},{"id":"touch-id-without-asking-shows-unreadable","title":"Touch ID / Without asking shows \"Unreadable\""},{"id":"forgot-vault-passphrase","title":"Forgot vault passphrase"}]},{"slug":"reference","title":"Reference","summary":"MCP tools, all 26 error codes, CLI commands, settings fields, shortcuts, and limits.","headings":[{"id":"mcp-tools","title":"MCP tools"},{"id":"listconnections","title":"list_connections"},{"id":"executehttp","title":"execute_http"},{"id":"invokemodalfunction","title":"invoke_modal_function"},{"id":"requestconnection","title":"request_connection"},{"id":"error-codes","title":"Error codes"},{"id":"cli-commands","title":"CLI commands"},{"id":"settings-fields","title":"Settings fields"},{"id":"keyboard-shortcuts","title":"Keyboard shortcuts"},{"id":"limits","title":"Limits"},{"id":"requests-and-responses","title":"Requests and responses"},{"id":"agent-mcp-blinddrop-agent-timing","title":"Agent MCP (blinddrop agent) timing"},{"id":"vault-and-configuration-limits","title":"Vault and configuration limits"}]}]</script>
+<script src="../app.js" defer></script>
+</body>
+</html>

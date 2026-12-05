@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting — BlindDrop</title>
+<meta name="description" content="Fixes organized by error code and symptom.">
+<link rel="icon" type="image/png" href="../assets/app.png">
+<link rel="stylesheet" href="../styles.css">
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem("blinddrop-docs-theme");
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  } catch {}
+})();
+</script>
+</head>
+<body data-rel-prefix="../">
+<header class="topbar">
+  <div class="topbar-left">
+    <a class="brand" href="../">
+      <img src="../assets/app.png" width="24" height="24" alt="" class="brand-icon">
+      <span>BlindDrop</span>
+    </a>
+    <span class="topbar-sep" aria-hidden="true"></span>
+    <a class="topbar-docs" href="../">Documentation</a>
+  </div>
+  <div class="topbar-right">
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop/releases/latest" target="_blank" rel="noopener noreferrer">Download</a>
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch color theme" title="Switch color theme">Theme</button>
+  </div>
+</header>
+
+<details class="mobile-nav">
+  <summary>Browse documentation</summary>
+  <div class="mobile-nav-inner">
+    <nav aria-label="Documentation"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/" class="active" aria-current="page">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </div>
+</details>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation">
+    <div class="search-wrap">
+      <label class="sr-only" for="docs-search">Search documentation</label>
+      <input type="search" id="docs-search" placeholder="Search docs (/)" autocomplete="off" spellcheck="false">
+      <div class="search-results" id="search-results" hidden></div>
+    </div>
+    <nav class="nav-list" id="nav-list"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/" class="active" aria-current="page">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </aside>
+
+  <main class="content">
+    
+    <article class="article">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="../">Docs</a>
+        <span aria-hidden="true">/</span>
+        <span>Troubleshooting</span>
+      </nav>
+      <header class="article-head">
+        <h1>Troubleshooting</h1>
+        <p class="article-summary">Fixes organized by error code and symptom.</p>
+        <div class="article-meta">
+          <span>Source: <code>guide/troubleshooting.md</code></span>
+          <a href="https://github.com/IluvatarLabs/blinddrop/edit/main/guide/troubleshooting.md" target="_blank" rel="noopener noreferrer">Edit on GitHub</a>
+        </div>
+      </header>
+      <div class="prose"><p>Common problems organized by what you see.</p>
+<h2 id="macos-blocks-opening-blinddrop-unidentified-developer">macOS blocks opening BlindDrop (&quot;unidentified developer&quot;)<a class="anchor" href="#macos-blocks-opening-blinddrop-unidentified-developer" aria-label="Link to macOS blocks opening BlindDrop (&quot;unidentified developer&quot;)">#</a></h2>
+<p><strong>Cause:</strong> Mac app releases before 0.7.0 are not signed or notarized, so macOS Gatekeeper blocks their first launch. From 0.7.0, the app is signed with Developer ID and notarized by Apple.</p>
+<p><strong>Fix:</strong> Install the <a href="https://github.com/IluvatarLabs/blinddrop/releases/latest" target="_blank" rel="noopener noreferrer">latest release</a>. To open an older release anyway, follow <a href="https://support.apple.com/en-us/102445" target="_blank" rel="noopener noreferrer">Apple's instructions for opening an app from an unidentified developer</a>: after attempting to open <code>BlindDrop.app</code>, open <strong>System Settings → Privacy &amp; Security</strong>, scroll to Security, and click <strong>Open Anyway</strong>. Move <code>BlindDrop.app</code> into <code>/Applications</code> before opening it. If macOS blocks 0.7.0 or later, please report it on <a href="https://github.com/IluvatarLabs/blinddrop/issues" target="_blank" rel="noopener noreferrer">Issues</a> with the message macOS shows.</p>
+<h2 id="agent-returns-vaultlocked-or-timed-out-waiting-for-unlock">Agent returns <code>VAULT_LOCKED</code> or timed out waiting for unlock<a class="anchor" href="#agent-returns-vaultlocked-or-timed-out-waiting-for-unlock" aria-label="Link to Agent returns VAULT_LOCKED or timed out waiting for unlock">#</a></h2>
+<p><strong>Cause:</strong> The connection needs a vault that is currently locked, and the vault was not unlocked within the 20-second wait (or you cancelled the prompt).</p>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Unlock the vault in <strong>BlindDrop.app</strong> (or click <strong>Unlock vault</strong> / <strong>Unlock required vaults…</strong> on the connection) and let the agent try again. Nothing was sent to the provider while the vault was locked.</li>
+<li>If you want a specific vault to unlock with a touch or automatically when an agent calls, see <a href="../unlocking-and-locking/#unlock-modes-desktop-app">Unlocking, Touch ID, and locking</a>.</li>
+<li>If you are using <code>blinddrop ui</code> in a browser tab rather than the Mac app, unlock requests only appear when the tab refreshes (every 15 seconds or when you focus the tab); bring the tab forward and unlock.</li>
+</ul>
+<h2 id="agent-says-agent-access-is-turned-off-in-blinddrop">Agent says &quot;Agent access is turned off in BlindDrop&quot;<a class="anchor" href="#agent-says-agent-access-is-turned-off-in-blinddrop" aria-label="Link to Agent says &quot;Agent access is turned off in BlindDrop&quot;">#</a></h2>
+<p><strong>Cause:</strong> <strong>Settings → Sessions → Agent access</strong> is switched off.</p>
+<p><strong>Fix:</strong> Open <strong>Settings</strong> (<code>⌘,</code>) → <strong>Sessions</strong> and turn <strong>Agent access</strong> back on.</p>
+<h2 id="agent-says-blinddrops-agent-endpoint-did-not-start-within-8-seconds-or-blinddrop-is-not-running">Agent says &quot;BlindDrop's agent endpoint did not start within 8 seconds&quot; or &quot;BlindDrop is not running&quot;<a class="anchor" href="#agent-says-blinddrops-agent-endpoint-did-not-start-within-8-seconds-or-blinddrop-is-not-running" aria-label="Link to Agent says &quot;BlindDrop's agent endpoint did not start within 8 seconds&quot; or &quot;BlindDrop is not running&quot;">#</a></h2>
+<p><strong>Cause:</strong></p>
+<ul>
+<li><strong><code>BlindDrop is not running.</code>:</strong> Your MCP host is running the standalone <code>blinddrop</code> CLI from <code>PATH</code> instead of the runtime bundled in <code>BlindDrop.app</code>, and neither <strong>BlindDrop.app</strong> nor <code>blinddrop ui</code> is currently running.</li>
+<li><strong><code>BlindDrop's agent endpoint did not start within 8 seconds.</code>:</strong> <code>BlindDrop.app</code> was launched in the background by the agent, but did not finish starting its local endpoint within 8 seconds (for example, macOS blocked the app from opening, or a startup error occurred).</li>
+</ul>
+<p><strong>Fix:</strong></p>
+<ol>
+<li>Open <strong>BlindDrop.app</strong> directly from <code>/Applications</code> (or start <code>blinddrop ui</code> if using the CLI) and confirm it starts cleanly.</li>
+<li>In <strong>Settings → Sessions</strong>, verify <strong>Agent access</strong> is on and click <strong>Update</strong> on your agent app's row if you moved <code>BlindDrop.app</code>.</li>
+<li>Do not run <strong>BlindDrop.app</strong> and <code>blinddrop ui</code> at the same time — both write <code>~/.config/blinddrop/session.json</code>, and quitting one deletes the session file until the other writes it again.</li>
+</ol>
+<h2 id="connection-fails-with-secretinvalid">Connection fails with <code>SECRET_INVALID</code><a class="anchor" href="#connection-fails-with-secretinvalid" aria-label="Link to Connection fails with SECRET_INVALID">#</a></h2>
+<p><strong>Cause:</strong> The stored credential contains a character that cannot be sent in an HTTP header (such as a control character or a non-Latin-1 character accidentally pasted alongside the key). Nothing was sent to the provider.</p>
+<p><strong>Fix:</strong> Open the connection in BlindDrop, click <strong>Edit secret…</strong> (<code>⌘R</code>), copy the raw API key cleanly from your provider's dashboard, paste it again, and save. (Single-line secret fields automatically strip pasted line breaks, but stray non-ASCII characters still need to be replaced.)</p>
+<h2 id="oauth-connection-fails-with-signinrefused-or-provider-returned-no-refresh-token">OAuth connection fails with <code>SIGN_IN_REFUSED</code> or &quot;provider returned no refresh token&quot;<a class="anchor" href="#oauth-connection-fails-with-signinrefused-or-provider-returned-no-refresh-token" aria-label="Link to OAuth connection fails with SIGN_IN_REFUSED or &quot;provider returned no refresh token&quot;">#</a></h2>
+<p><strong>Cause:</strong></p>
+<ul>
+<li><strong><code>SIGN_IN_REFUSED</code>:</strong> The provider's token endpoint rejected the saved refresh token or client credentials (for example, the grant expired, you revoked the app, or a rotated token was invalidated). Nothing was sent to the API.</li>
+<li><strong><code>UNSUPPORTED_RESPONSE</code> during Save and connect:</strong> The provider returned an access token without a refresh token.</li>
+</ul>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>For <code>SIGN_IN_REFUSED</code>: edit the connection (<code>⌘E</code>) and click <strong>Sign in again…</strong> to complete browser consent again.</li>
+<li>For missing refresh token:
+<ul>
+<li><strong>GitHub (OAuth app):</strong> include <code>offline_access</code> in scopes or enable <strong>expiring user tokens</strong> in the GitHub OAuth app settings.</li>
+<li><strong>Google APIs:</strong> make sure you entered the client secret (even for a Desktop client) and at least one API scope.</li>
+<li><strong>Dropbox:</strong> ensure <code>token_access_type=offline</code> is sent (the Dropbox template sets this automatically) and the exact fixed callback port matches your Dropbox App Console redirect URI.</li>
+</ul></li>
+</ul>
+<h2 id="request-fails-with-responseblocked">Request fails with <code>RESPONSE_BLOCKED</code><a class="anchor" href="#request-fails-with-responseblocked" aria-label="Link to Request fails with RESPONSE_BLOCKED">#</a></h2>
+<p><strong>Cause:</strong> BlindDrop detected the connection's stored credential (or the session token) inside the upstream provider's response headers or body and withheld the response to keep the key out of the agent's context.</p>
+<p><strong>Common cases and fixes:</strong></p>
+<ul>
+<li><strong>Twilio:</strong> You used your Account SID (<code>AC…</code>) as the Basic username. Twilio echoes the Account SID in every response. Create a Twilio <strong>API Key</strong> (<code>SK…</code> + secret) instead and store those in the Twilio connection.</li>
+<li><strong>Postmark:</strong> The agent called <code>GET /server</code>, which returns the server's API tokens in JSON. Use other endpoints such as <code>GET /stats/outbound</code>.</li>
+<li><strong>Very short or common secret value:</strong> If a test or custom secret is a short word (like <code>test</code> or <code>1234</code>), ordinary API responses containing that substring will be blocked. Use a realistic, high-entropy credential.</li>
+</ul>
+<h2 id="agent-does-not-see-blinddrops-tools-or-sees-them-twice">Agent does not see BlindDrop's tools — or sees them twice<a class="anchor" href="#agent-does-not-see-blinddrops-tools-or-sees-them-twice" aria-label="Link to Agent does not see BlindDrop's tools — or sees them twice">#</a></h2>
+<p><strong>Cause:</strong></p>
+<ul>
+<li><strong>Tools missing:</strong> The agent session was started before you clicked <strong>Install</strong> in <strong>Settings → Sessions</strong>, or the host still needs its one-time reload/approval step.</li>
+<li><strong>Tools listed twice:</strong>
+<ul>
+<li>In <strong>Claude Code</strong>: BlindDrop is installed both via <strong>Settings → Sessions</strong> and via a plugin directory or another marketplace.</li>
+<li>In <strong>Grok Build</strong>: BlindDrop is installed for both Claude Code and Grok Build while <strong>Include Third-Party Plugins, Skills, and Other Configs</strong> is on. Grok Build may then start only Claude Code's copy; a separate Grok Build copy is only needed if third-party imports are off or Claude Code's integration is removed.</li>
+</ul></li>
+</ul>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>Start a fresh session in Claude Code (or run <code>/reload-plugins</code>), Codex, or Gemini CLI; restart Grok Build or run <strong>Developer: Reload Window</strong>.</li>
+<li>If tools appear twice, remove one copy (from <strong>Settings → Sessions → Remove</strong>, or uninstall the extra marketplace/directory copy in Claude Code).</li>
+</ul>
+<h2 id="run-app-fails-inside-claude-code-or-codex"><code>run --app</code> fails inside Claude Code or Codex<a class="anchor" href="#run-app-fails-inside-claude-code-or-codex" aria-label="Link to run --app fails inside Claude Code or Codex">#</a></h2>
+<p><strong>Cause:</strong> Sandboxed shells block loopback network connections (and in Claude Code, a <code>Read(~/.config/blinddrop/**)</code> deny rule blocks reading <code>session.json</code>).</p>
+<p><strong>Fix:</strong> Allow that command to run outside the shell sandbox using your host's permission settings, or use <code>execute_http</code> directly when an SDK is not needed.</p>
+<h2 id="portunavailable-error"><code>PORT_UNAVAILABLE</code> error<a class="anchor" href="#portunavailable-error" aria-label="Link to PORT_UNAVAILABLE error">#</a></h2>
+<p><strong>Cause:</strong> BlindDrop could not bind a local port:</p>
+<ul>
+<li><strong>OAuth callback:</strong> the fixed callback port of an OAuth connection (<code>redirectPort</code>) is already in use by another process.</li>
+<li><strong><code>blinddrop ui --port</code>:</strong> the port you passed is in use or refused.</li>
+<li><strong>Session port</strong> (<strong>Settings → Sessions</strong>, <code>blinddrop serve --http --port</code>, <code>blinddrop run --port</code>): when the chosen port is busy, BlindDrop moves to the next free port on its own, so this error means it found no free port to move to, or the system refused the port.</li>
+</ul>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>For OAuth: pick another free port, update the registered redirect URI at your provider to match, and try <strong>Save and connect</strong> again.</li>
+<li>For <code>blinddrop ui</code>: pass another port, or leave out <code>--port</code> to let the OS choose a free one.</li>
+<li>For the session port: change the port in <strong>Settings → Sessions</strong>, or pass <code>--port 0</code> on the CLI to let the OS choose a temporary free port.</li>
+</ul>
+<h2 id="modal-connection-fails-with-upstreamerror-or-unsupportedoperation">Modal connection fails with <code>UPSTREAM_ERROR</code> or <code>UNSUPPORTED_OPERATION</code><a class="anchor" href="#modal-connection-fails-with-upstreamerror-or-unsupportedoperation" aria-label="Link to Modal connection fails with UPSTREAM_ERROR or UNSUPPORTED_OPERATION">#</a></h2>
+<p><strong>Cause:</strong></p>
+<ul>
+<li><strong><code>UNSUPPORTED_OPERATION</code>:</strong> The agent called <code>execute_http</code> (or <code>run --app</code>) on a Modal Function connection, or called <code>invoke_modal_function</code> on a non-Modal connection.</li>
+<li><strong><code>UPSTREAM_ERROR</code> immediately on every call:</strong> The target Modal Function was deployed with a Modal Python SDK older than <code>1.2</code> (BlindDrop uses Modal's JavaScript SDK, which sends CBOR arguments and cannot read pickled results from older deployments).</li>
+<li><strong><code>DESTINATION_DENIED</code>:</strong> <code>MODAL_SERVER_URL</code> or a local Modal profile's <code>server_url</code> is set to a non-default URL.</li>
+</ul>
+<p><strong>Fix:</strong></p>
+<ul>
+<li>For a deployed Function, use <code>invoke_modal_function</code> and redeploy the Function with <strong>Modal Python SDK 1.2 or later</strong>.</li>
+<li>For an HTTPS Modal web endpoint, create a <strong>Modal web endpoint</strong> connection (reached from the Modal template sheet) and call it with <code>execute_http</code>.</li>
+</ul>
+<h2 id="a-registered-vault-shows-file-missing">A registered vault shows &quot;File missing&quot;<a class="anchor" href="#a-registered-vault-shows-file-missing" aria-label="Link to A registered vault shows &quot;File missing&quot;">#</a></h2>
+<p><strong>Cause:</strong> The <code>.enc</code> file was moved, renamed, or deleted outside BlindDrop.</p>
+<p><strong>Fix:</strong> Click <strong>Locate…</strong> on the Unlock screen, or <strong>Locate file…</strong> in <strong>Settings → Vaults</strong>, and select the moved file or an encrypted backup. Your vault name and connection references stay intact.</p>
+<h2 id="touch-id-without-asking-shows-unreadable">Touch ID / Without asking shows &quot;Unreadable&quot;<a class="anchor" href="#touch-id-without-asking-shows-unreadable" aria-label="Link to Touch ID / Without asking shows &quot;Unreadable&quot;">#</a></h2>
+<p><strong>Cause:</strong> <code>~/.config/blinddrop/quick-unlock.json</code> is damaged or unreadable.</p>
+<p><strong>Fix:</strong> Open <strong>Settings → Vaults → Unlock</strong> and select <strong>Passphrase</strong> for any vault. This resets <code>quick-unlock.json</code> cleanly and returns every vault to <strong>Passphrase</strong> without affecting your encrypted vault files. You can then re-enable <strong>Touch ID</strong> or <strong>Without asking</strong> on unlocked vaults.</p>
+<h2 id="forgot-vault-passphrase">Forgot vault passphrase<a class="anchor" href="#forgot-vault-passphrase" aria-label="Link to Forgot vault passphrase">#</a></h2>
+<p>There is no recovery bypass. If you have an earlier encrypted backup whose passphrase you remember, open that backup via <strong>Open a backup…</strong> or <strong>File → Open vault…</strong>. Otherwise, create a new vault and generate new keys at your providers.</p></div>
+      
+    <nav class="pager" aria-label="Previous and next pages">
+      <a class="pager-card" href="../backup-and-recovery/"><span class="pager-dir">Previous</span><span class="pager-title">Vaults, backup, and recovery</span></a>
+      <a class="pager-card pager-next" href="../reference/"><span class="pager-dir">Next</span><span class="pager-title">Reference</span></a>
+    </nav>
+  
+    </article>
+  
+  </main>
+
+  <aside class="toc" aria-label="On this page"><div class="toc-sticky"><p class="toc-label">On this page</p><nav aria-label="On this page"><ul><li class="toc-l2"><a href="#macos-blocks-opening-blinddrop-unidentified-developer">macOS blocks opening BlindDrop (&quot;unidentified developer&quot;)</a></li><li class="toc-l2"><a href="#agent-returns-vaultlocked-or-timed-out-waiting-for-unlock">Agent returns VAULT_LOCKED or timed out waiting for unlock</a></li><li class="toc-l2"><a href="#agent-says-agent-access-is-turned-off-in-blinddrop">Agent says &quot;Agent access is turned off in BlindDrop&quot;</a></li><li class="toc-l2"><a href="#agent-says-blinddrops-agent-endpoint-did-not-start-within-8-seconds-or-blinddrop-is-not-running">Agent says &quot;BlindDrop's agent endpoint did not start within 8 seconds&quot; or &quot;BlindDrop is not running&quot;</a></li><li class="toc-l2"><a href="#connection-fails-with-secretinvalid">Connection fails with SECRET_INVALID</a></li><li class="toc-l2"><a href="#oauth-connection-fails-with-signinrefused-or-provider-returned-no-refresh-token">OAuth connection fails with SIGN_IN_REFUSED or &quot;provider returned no refresh token&quot;</a></li><li class="toc-l2"><a href="#request-fails-with-responseblocked">Request fails with RESPONSE_BLOCKED</a></li><li class="toc-l2"><a href="#agent-does-not-see-blinddrops-tools-or-sees-them-twice">Agent does not see BlindDrop's tools — or sees them twice</a></li><li class="toc-l2"><a href="#run-app-fails-inside-claude-code-or-codex">run --app fails inside Claude Code or Codex</a></li><li class="toc-l2"><a href="#portunavailable-error">PORT_UNAVAILABLE error</a></li><li class="toc-l2"><a href="#modal-connection-fails-with-upstreamerror-or-unsupportedoperation">Modal connection fails with UPSTREAM_ERROR or UNSUPPORTED_OPERATION</a></li><li class="toc-l2"><a href="#a-registered-vault-shows-file-missing">A registered vault shows &quot;File missing&quot;</a></li><li class="toc-l2"><a href="#touch-id-without-asking-shows-unreadable">Touch ID / Without asking shows &quot;Unreadable&quot;</a></li><li class="toc-l2"><a href="#forgot-vault-passphrase">Forgot vault passphrase</a></li></ul></nav></div></aside>
+</div>
+
+<script id="docs-search-index" type="application/json">[{"slug":"overview","title":"Overview","summary":"How BlindDrop keeps API keys out of agent context, and where its security boundary ends.","headings":[{"id":"how-it-works","title":"How it works"},{"id":"what-blinddrop-protects-against","title":"What BlindDrop protects against"},{"id":"what-blinddrop-does-not-protect-against","title":"What BlindDrop does not protect against"},{"id":"next-steps","title":"Next steps"}]},{"slug":"install","title":"Install","summary":"Download the desktop app or optional CLI, and review current signing and platform status.","headings":[{"id":"mac-app-recommended","title":"Mac app (recommended)"},{"id":"upgrading-the-mac-app","title":"Upgrading the Mac app"},{"id":"linux-desktop-app-deb-zip","title":"Linux desktop app (.deb / .zip)"},{"id":"windows-desktop-app-early-portable-zip-untested-on-windows","title":"Windows desktop app (early portable .zip, untested on Windows)"},{"id":"optional-cli","title":"Optional CLI"},{"id":"platform-and-license-status","title":"Platform and license status"},{"id":"building-from-source","title":"Building from source"},{"id":"uninstall","title":"Uninstall"},{"id":"next-step","title":"Next step"}]},{"slug":"quick-start","title":"Quick start","summary":"Create a vault, add a service, connect your agent app, and run your first authenticated call.","headings":[{"id":"with-the-mac-app","title":"With the Mac app"},{"id":"1-create-a-vault","title":"1. Create a vault"},{"id":"2-add-a-service","title":"2. Add a service"},{"id":"3-connect-your-agent-app","title":"3. Connect your agent app"},{"id":"4-make-your-first-authenticated-call","title":"4. Make your first authenticated call"},{"id":"daily-routine-from-here","title":"Daily routine from here"},{"id":"with-the-cli-optional","title":"With the CLI (optional)"},{"id":"whats-next","title":"What's next"}]},{"slug":"comparison","title":"How BlindDrop compares","summary":"Path-by-path comparison with 1Password, Sallyport, OneCLI, Infisical Agent Vault, Varlock, 1Claw, Composio, and sandboxes.","headings":[{"id":"the-short-version","title":"The short version"},{"id":"path-by-path-comparison","title":"Path-by-path comparison"},{"id":"cost-custody-and-setup-at-a-glance","title":"Cost, custody, and setup at a glance"},{"id":"tool-by-tool-notes-and-sources","title":"Tool-by-tool notes and sources"},{"id":"1password","title":"1Password"},{"id":"sallyport","title":"Sallyport"},{"id":"onecli","title":"OneCLI"},{"id":"infisical-agent-vault","title":"Infisical Agent Vault"},{"id":"varlock","title":"Varlock"},{"id":"1claw","title":"1Claw"},{"id":"composio","title":"Composio"},{"id":"sandboxed-and-cloud-environments","title":"Sandboxed and cloud environments"},{"id":"where-other-tools-win","title":"Where other tools win"},{"id":"what-blinddrop-does-not-claim-as-proven-yet","title":"What BlindDrop does not claim as proven yet"}]},{"slug":"services","title":"Adding services","summary":"Bundled templates, testing connections, typed secrets, groups, .env import, and Custom definitions.","headings":[{"id":"add-a-service-from-a-template","title":"Add a service from a template"},{"id":"popular-templates","title":"Popular templates"},{"id":"more-templates","title":"More templates"},{"id":"test-a-connection","title":"Test a connection"},{"id":"secrets-fields-and-reuse","title":"Secrets, fields, and reuse"},{"id":"reference-syntax","title":"Reference syntax"},{"id":"import-a-env-file","title":"Import a .env file"},{"id":"organize-with-groups","title":"Organize with groups"},{"id":"custom-connections-and-json-definitions","title":"Custom connections and JSON definitions"},{"id":"example-two-credentials-in-a-json-body","title":"Example: two credentials in a JSON body"},{"id":"mutual-tls-and-private-origins","title":"Mutual TLS and private origins"},{"id":"modal-functions","title":"Modal Functions"}]},{"slug":"agent-apps","title":"Connecting agent apps","summary":"Claude Code, Codex, Grok Build, Gemini CLI, other MCP hosts, plugins, and guard hooks.","headings":[{"id":"supported-agent-apps","title":"Supported agent apps"},{"id":"claude-code","title":"Claude Code"},{"id":"pre-approve-tools-and-add-deny-rules-optional","title":"Pre-approve tools and add deny rules (optional)"},{"id":"loading-the-plugin-from-a-plugin-directory","title":"Loading the plugin from a plugin directory"},{"id":"codex","title":"Codex"},{"id":"grok-build-formerly-cursor","title":"Grok Build (formerly Cursor)"},{"id":"gemini-cli","title":"Gemini CLI"},{"id":"other-agent-apps","title":"Other agent apps"},{"id":"what-happens-when-an-agent-calls-blinddrop","title":"What happens when an agent calls BlindDrop"},{"id":"what-the-guard-hook-covers","title":"What the guard hook covers"},{"id":"manual-cli-mcp-setups-without-the-mac-app","title":"Manual CLI MCP setups (without the Mac app)"}]},{"slug":"programs-and-sdks","title":"Programs and SDKs","summary":"Wrap scripts and official SDKs (including streaming) with run --app and run.","headings":[{"id":"agent-run-commands-run-app","title":"Agent-run commands (run --app)"},{"id":"sandboxed-shells","title":"Sandboxed shells"},{"id":"owner-terminal-commands-run","title":"Owner-terminal commands (run)"},{"id":"runnable-examples","title":"Runnable examples"},{"id":"ordinary-http-client","title":"Ordinary HTTP client"},{"id":"official-anthropic-sdk-with-streaming","title":"Official Anthropic SDK with streaming"},{"id":"what-fits-and-what-does-not","title":"What fits, and what does not"}]},{"slug":"unlocking-and-locking","title":"Unlocking, Touch ID, and locking","summary":"Multiple vaults, Passphrase / Touch ID / Without asking modes, and automatic locking.","headings":[{"id":"multiple-vaults","title":"Multiple vaults"},{"id":"unlocking-vaults","title":"Unlocking vaults"},{"id":"when-an-agent-calls-a-locked-connection","title":"When an agent calls a locked connection"},{"id":"unlock-modes-desktop-app","title":"Unlock modes (desktop app)"},{"id":"how-touch-id-and-without-asking-behave","title":"How Touch ID and Without asking behave"},{"id":"automatic-locking-desktop-app","title":"Automatic locking (desktop app)"},{"id":"per-vault-overrides","title":"Per-vault overrides"},{"id":"lock-all-closing-the-window-and-quit","title":"Lock All, closing the window, and Quit"}]},{"slug":"oauth","title":"OAuth sign-ins","summary":"Browser PKCE consent with Save and connect, provider notes, token rotation, and CLI login.","headings":[{"id":"what-the-provider-needs","title":"What the provider needs"},{"id":"sign-in-from-the-app","title":"Sign in from the app"},{"id":"behavior-during-sign-in","title":"Behavior during sign-in"},{"id":"re-authorizing-with-sign-in-again","title":"Re-authorizing with Sign in again…"},{"id":"provider-setup-notes","title":"Provider setup notes"},{"id":"github-oauth-app","title":"GitHub (OAuth app)"},{"id":"google-apis","title":"Google APIs"},{"id":"dropbox","title":"Dropbox"},{"id":"token-caching-rotation-and-errors","title":"Token caching, rotation, and errors"},{"id":"cli-oauth-login","title":"CLI OAuth login"}]},{"slug":"backup-and-recovery","title":"Vaults, backup, and recovery","summary":"Vault file locations, setup backups, fresh-install restore, passphrase changes, and Activity.","headings":[{"id":"where-blinddrop-stores-its-files","title":"Where BlindDrop stores its files"},{"id":"back-up-your-entire-setup","title":"Back up your entire setup"},{"id":"restore-a-setup-backup","title":"Restore a setup backup"},{"id":"export-a-single-encrypted-vault","title":"Export a single encrypted vault"},{"id":"locate-a-moved-vault-file","title":"Locate a moved vault file"},{"id":"change-a-vault-passphrase","title":"Change a vault passphrase"},{"id":"in-the-mac-app-or-browser-ui","title":"In the Mac app or browser UI"},{"id":"with-the-cli","title":"With the CLI"},{"id":"if-you-forget-a-passphrase","title":"If you forget a passphrase"},{"id":"activity-log","title":"Activity log"}]},{"slug":"troubleshooting","title":"Troubleshooting","summary":"Fixes organized by error code and symptom.","headings":[{"id":"macos-blocks-opening-blinddrop-unidentified-developer","title":"macOS blocks opening BlindDrop (\"unidentified developer\")"},{"id":"agent-returns-vaultlocked-or-timed-out-waiting-for-unlock","title":"Agent returns VAULT_LOCKED or timed out waiting for unlock"},{"id":"agent-says-agent-access-is-turned-off-in-blinddrop","title":"Agent says \"Agent access is turned off in BlindDrop\""},{"id":"agent-says-blinddrops-agent-endpoint-did-not-start-within-8-seconds-or-blinddrop-is-not-running","title":"Agent says \"BlindDrop's agent endpoint did not start within 8 seconds\" or \"BlindDrop is not running\""},{"id":"connection-fails-with-secretinvalid","title":"Connection fails with SECRET_INVALID"},{"id":"oauth-connection-fails-with-signinrefused-or-provider-returned-no-refresh-token","title":"OAuth connection fails with SIGN_IN_REFUSED or \"provider returned no refresh token\""},{"id":"request-fails-with-responseblocked","title":"Request fails with RESPONSE_BLOCKED"},{"id":"agent-does-not-see-blinddrops-tools-or-sees-them-twice","title":"Agent does not see BlindDrop's tools — or sees them twice"},{"id":"run-app-fails-inside-claude-code-or-codex","title":"run --app fails inside Claude Code or Codex"},{"id":"portunavailable-error","title":"PORT_UNAVAILABLE error"},{"id":"modal-connection-fails-with-upstreamerror-or-unsupportedoperation","title":"Modal connection fails with UPSTREAM_ERROR or UNSUPPORTED_OPERATION"},{"id":"a-registered-vault-shows-file-missing","title":"A registered vault shows \"File missing\""},{"id":"touch-id-without-asking-shows-unreadable","title":"Touch ID / Without asking shows \"Unreadable\""},{"id":"forgot-vault-passphrase","title":"Forgot vault passphrase"}]},{"slug":"reference","title":"Reference","summary":"MCP tools, all 26 error codes, CLI commands, settings fields, shortcuts, and limits.","headings":[{"id":"mcp-tools","title":"MCP tools"},{"id":"listconnections","title":"list_connections"},{"id":"executehttp","title":"execute_http"},{"id":"invokemodalfunction","title":"invoke_modal_function"},{"id":"requestconnection","title":"request_connection"},{"id":"error-codes","title":"Error codes"},{"id":"cli-commands","title":"CLI commands"},{"id":"settings-fields","title":"Settings fields"},{"id":"keyboard-shortcuts","title":"Keyboard shortcuts"},{"id":"limits","title":"Limits"},{"id":"requests-and-responses","title":"Requests and responses"},{"id":"agent-mcp-blinddrop-agent-timing","title":"Agent MCP (blinddrop agent) timing"},{"id":"vault-and-configuration-limits","title":"Vault and configuration limits"}]}]</script>
+<script src="../app.js" defer></script>
+</body>
+</html>

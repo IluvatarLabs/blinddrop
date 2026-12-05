@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programs and SDKs — BlindDrop</title>
+<meta name="description" content="Wrap scripts and official SDKs (including streaming) with run --app and run.">
+<link rel="icon" type="image/png" href="../assets/app.png">
+<link rel="stylesheet" href="../styles.css">
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem("blinddrop-docs-theme");
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  } catch {}
+})();
+</script>
+</head>
+<body data-rel-prefix="../">
+<header class="topbar">
+  <div class="topbar-left">
+    <a class="brand" href="../">
+      <img src="../assets/app.png" width="24" height="24" alt="" class="brand-icon">
+      <span>BlindDrop</span>
+    </a>
+    <span class="topbar-sep" aria-hidden="true"></span>
+    <a class="topbar-docs" href="../">Documentation</a>
+  </div>
+  <div class="topbar-right">
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop/releases/latest" target="_blank" rel="noopener noreferrer">Download</a>
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch color theme" title="Switch color theme">Theme</button>
+  </div>
+</header>
+
+<details class="mobile-nav">
+  <summary>Browse documentation</summary>
+  <div class="mobile-nav-inner">
+    <nav aria-label="Documentation"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/" class="active" aria-current="page">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </div>
+</details>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation">
+    <div class="search-wrap">
+      <label class="sr-only" for="docs-search">Search documentation</label>
+      <input type="search" id="docs-search" placeholder="Search docs (/)" autocomplete="off" spellcheck="false">
+      <div class="search-results" id="search-results" hidden></div>
+    </div>
+    <nav class="nav-list" id="nav-list"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/" class="active" aria-current="page">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </aside>
+
+  <main class="content">
+    
+    <article class="article">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="../">Docs</a>
+        <span aria-hidden="true">/</span>
+        <span>Programs and SDKs</span>
+      </nav>
+      <header class="article-head">
+        <h1>Programs and SDKs</h1>
+        <p class="article-summary">Wrap scripts and official SDKs (including streaming) with run --app and run.</p>
+        <div class="article-meta">
+          <span>Source: <code>guide/programs-and-sdks.md</code></span>
+          <a href="https://github.com/IluvatarLabs/blinddrop/edit/main/guide/programs-and-sdks.md" target="_blank" rel="noopener noreferrer">Edit on GitHub</a>
+        </div>
+      </header>
+      <div class="prose"><p>Single API calls belong in <code>execute_http</code>. When you or an agent need to run an existing script, CLI client, or official SDK (including streaming responses), wrap the command with <code>blinddrop run</code>.</p>
+<p>BlindDrop gives the child process a local base URL and a temporary session token — never the stored API key. When the child sends an HTTP request to that local URL, BlindDrop strips the session token, attaches the real credential over HTTPS, checks the response, and streams the result back.</p>
+<h2 id="agent-run-commands-run-app">Agent-run commands (<code>run --app</code>)<a class="anchor" href="#agent-run-commands-run-app" aria-label="Link to Agent-run commands (run --app)">#</a></h2>
+<p>When an agent needs to run a script or SDK against the running BlindDrop app, it uses <code>run --app</code>:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop run --app CONNECTION -- COMMAND ARGS...</code></pre></div>
+<p>Map the variables your SDK expects with <code>--base-url-env</code> and <code>--api-key-env</code>:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop run --app anthropic \
+  --base-url-env ANTHROPIC_BASE_URL \
+  --api-key-env ANTHROPIC_API_KEY \
+  -- node script.mjs</code></pre></div>
+<p>How <code>run --app</code> behaves:</p>
+<ul>
+<li><strong>No passphrase prompt.</strong> It reads <code>~/.config/blinddrop/session.json</code> from the running app. When run via the app's bundled runtime (which BlindDrop's skill and MCP instructions give agents automatically, so no CLI on <code>PATH</code> is required), it launches <strong>BlindDrop.app</strong> in the background if the app is not running.</li>
+<li><strong>Environment variables passed to the child:</strong> <code>BLINDDROP_BASE_URL</code> (the local URL ending in <code>/api/CONNECTION/</code>) and <code>BLINDDROP_TOKEN</code> (the app's current session token), plus any <code>--base-url-env</code> / <code>--api-key-env</code> aliases you requested.</li>
+<li><strong>Locked connection:</strong> If a vault the connection needs is locked, the child's first HTTP request gets <strong>HTTP 423</strong> (<code>VAULT_LOCKED</code>) and BlindDrop raises its unlock prompt. Run the command again once unlocked.</li>
+<li><strong>Session token lifetime:</strong> The token works for connections usable in the app's current session and stops working as soon as every vault locks, <strong>Agent access</strong> is turned off, the session port changes in Settings, or the 24-hour renewal occurs.</li>
+<li><strong>Options not allowed with <code>--app</code>:</strong> <code>--port</code> and <code>--ttl</code> cannot be passed with <code>--app</code> because the running app owns its port and session lifetime.</li>
+<li><strong>Not for Modal Functions:</strong> Modal Function connections work only through <code>invoke_modal_function</code>.</li>
+<li><strong>Not on Windows yet:</strong> on Windows, BlindDrop does not give agents a <code>run --app</code> command, and running programs through BlindDrop is not available.</li>
+</ul>
+<div class="callout callout-note" role="note"><div class="callout-title">Note</div><p>If Claude Code installed BlindDrop from a plugin directory rather than from <strong>Settings → Sessions</strong>, the skill uses the plugin launcher automatically: <code>sh &quot;${CLAUDE_PLUGIN_ROOT}/scripts/blinddrop.sh&quot; run --app CONNECTION -- COMMAND</code></p></div>
+<h3 id="sandboxed-shells">Sandboxed shells<a class="anchor" href="#sandboxed-shells" aria-label="Link to Sandboxed shells">#</a></h3>
+<p>Agent hosts that sandbox shell commands can block <code>run --app</code>:</p>
+<ul>
+<li>In <strong>Claude Code's</strong> sandboxed Bash, child processes cannot reach local loopback servers by default, and a <code>Read(~/.config/blinddrop/**)</code> deny rule prevents reading <code>session.json</code>.</li>
+<li>In <strong>Codex's</strong> default sandbox, loopback network access is blocked.</li>
+</ul>
+<p>To let an agent use <code>run --app</code> in those hosts, allow the command to run outside the shell sandbox using the host's own permission settings.</p>
+<h2 id="owner-terminal-commands-run">Owner-terminal commands (<code>run</code>)<a class="anchor" href="#owner-terminal-commands-run" aria-label="Link to Owner-terminal commands (run)">#</a></h2>
+<p>Without <code>--app</code>, <code>blinddrop run</code> is for running a command yourself in your own terminal using the optional CLI:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop run CONNECTION -- COMMAND ARGS...</code></pre></div>
+<p>BlindDrop asks for your vault passphrase at a hidden prompt, starts a scoped local HTTP session for that one connection, runs the command, and shuts down the session as soon as the command exits (or when Ctrl-C or <code>--ttl</code> expires, terminating the child process).</p>
+<p>Options:</p>
+<ul>
+<li><code>--base-url-env NAME</code> — also set <code>NAME</code> to the connection's local base URL.</li>
+<li><code>--api-key-env NAME</code> — also set <code>NAME</code> to the session token.</li>
+<li><code>--port PORT</code> — bind a specific loopback port (saves as your preferred port unless <code>--port 0</code>, which picks a temporary port).</li>
+<li><code>--ttl SECONDS</code> — session lifetime from <code>1</code> to <code>86400</code> (default <code>3600</code>).</li>
+</ul>
+<h2 id="runnable-examples">Runnable examples<a class="anchor" href="#runnable-examples" aria-label="Link to Runnable examples">#</a></h2>
+<p>The CLI package ships two ready-to-run examples under <code>examples/</code> (with the user-local CLI install, <code>~/.local/lib/node_modules/blinddrop/examples/</code>).</p>
+<h3 id="ordinary-http-client">Ordinary HTTP client<a class="anchor" href="#ordinary-http-client" aria-label="Link to Ordinary HTTP client">#</a></h3>
+<p><code>examples/request.mjs</code> reads <code>BLINDDROP_BASE_URL</code> and <code>BLINDDROP_TOKEN</code> and uses Node's built-in <code>fetch</code>:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh"># GitHub REST API (requires a &quot;github&quot; connection)
+blinddrop run github -- node examples/request.mjs /user
+
+# Fly.io Machines API (requires a &quot;fly&quot; connection with a complete &quot;FlyV1 ...&quot; value)
+blinddrop run fly -- node examples/request.mjs '/v1/apps?org_slug=personal'
+
+# Google Drive API (requires a &quot;google-drive&quot; OAuth connection)
+blinddrop run google-drive -- node examples/request.mjs \
+  '/drive/v3/files?pageSize=10&amp;fields=files(id,name)'</code></pre></div>
+<div class="callout callout-tip" role="note"><div class="callout-title">Tip</div><p>When writing your own HTTP client, append relative paths onto <code>BLINDDROP_BASE_URL</code> so you keep its <code>/api/CONNECTION/</code> prefix (for example, <code>base + path.slice(1)</code>). Calling <code>new URL(&quot;/v1/items&quot;, base)</code> with a leading slash discards the <code>/api/CONNECTION/</code> prefix and fails.</p></div>
+<h3 id="official-anthropic-sdk-with-streaming">Official Anthropic SDK with streaming<a class="anchor" href="#official-anthropic-sdk-with-streaming" aria-label="Link to Official Anthropic SDK with streaming">#</a></h3>
+<p><code>examples/anthropic.mjs</code> has zero BlindDrop imports and disables automatic retries so ambiguous failures are never silently replayed. In your own application directory, install <code>@anthropic-ai/sdk</code>, copy the example in from the CLI package, and run it:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">npm install @anthropic-ai/sdk@0.125.0
+cp &quot;$HOME/.local/lib/node_modules/blinddrop/examples/anthropic.mjs&quot; .
+blinddrop run anthropic \
+  --base-url-env ANTHROPIC_BASE_URL \
+  --api-key-env ANTHROPIC_API_KEY \
+  -- node anthropic.mjs YOUR_AVAILABLE_MODEL 'Say hello in one sentence.'</code></pre></div>
+<p>The example must sit in the directory where the SDK is installed, because Node resolves <code>@anthropic-ai/sdk</code> from the script's own folder, not from the folder you run it in.</p>
+<p>Inside the child process, <code>ANTHROPIC_API_KEY</code> holds only the temporary session token and <code>ANTHROPIC_BASE_URL</code> points to BlindDrop's local endpoint. Streamed text deltas arrive in real time while BlindDrop checks each chunk across chunk boundaries.</p>
+<h2 id="what-fits-and-what-does-not">What fits, and what does not<a class="anchor" href="#what-fits-and-what-does-not" aria-label="Link to What fits, and what does not">#</a></h2>
+<p><strong>Works with <code>run</code> / <code>run --app</code>:</strong></p>
+<ul>
+<li>Any HTTP client or SDK that lets you override its base URL and send the session token in <strong>either</strong> <code>Authorization: Bearer TOKEN</code> <strong>or</strong> <code>x-api-key: TOKEN</code> (send one, not both).</li>
+<li>Ordinary HTTP requests (up to <strong>16 MiB</strong> request body) and streamed HTTP / Server-Sent Events responses (up to <strong>64 MiB</strong> before and after gzip/deflate/Brotli decompression, up to <strong>10 minutes</strong> total, up to <strong>4</strong> concurrent requests).</li>
+</ul>
+<p><strong>Does not work with <code>run</code> / <code>run --app</code>:</strong></p>
+<ul>
+<li>Command-line tools with hard-coded API hostnames (such as <code>gh</code>) or tools that refuse custom base URLs — BlindDrop does not install a MITM certificate or intercept TLS traffic.</li>
+<li>Redirects: the SDK endpoint rejects HTTP <code>3xx</code> redirects (<code>DESTINATION_DENIED</code>) so a client cannot be steered off its configured origin.</li>
+<li>Native database drivers, SSH, WebSocket, and general gRPC.</li>
+</ul>
+<p><strong>Streaming redaction note:</strong> BlindDrop withholds a sliding tail window to catch credentials split across chunks before forwarding bytes. If a later chunk echoes a credential, BlindDrop truncates the stream immediately, though bytes already delivered earlier in the stream cannot be recalled. Cookies and trailers are always stripped.</p></div>
+      
+    <nav class="pager" aria-label="Previous and next pages">
+      <a class="pager-card" href="../agent-apps/"><span class="pager-dir">Previous</span><span class="pager-title">Connecting agent apps</span></a>
+      <a class="pager-card pager-next" href="../unlocking-and-locking/"><span class="pager-dir">Next</span><span class="pager-title">Unlocking, Touch ID, and locking</span></a>
+    </nav>
+  
+    </article>
+  
+  </main>
+
+  <aside class="toc" aria-label="On this page"><div class="toc-sticky"><p class="toc-label">On this page</p><nav aria-label="On this page"><ul><li class="toc-l2"><a href="#agent-run-commands-run-app">Agent-run commands (run --app)</a></li><li class="toc-l3"><a href="#sandboxed-shells">Sandboxed shells</a></li><li class="toc-l2"><a href="#owner-terminal-commands-run">Owner-terminal commands (run)</a></li><li class="toc-l2"><a href="#runnable-examples">Runnable examples</a></li><li class="toc-l3"><a href="#ordinary-http-client">Ordinary HTTP client</a></li><li class="toc-l3"><a href="#official-anthropic-sdk-with-streaming">Official Anthropic SDK with streaming</a></li><li class="toc-l2"><a href="#what-fits-and-what-does-not">What fits, and what does not</a></li></ul></nav></div></aside>
+</div>
+
+<script id="docs-search-index" type="application/json">[{"slug":"overview","title":"Overview","summary":"How BlindDrop keeps API keys out of agent context, and where its security boundary ends.","headings":[{"id":"how-it-works","title":"How it works"},{"id":"what-blinddrop-protects-against","title":"What BlindDrop protects against"},{"id":"what-blinddrop-does-not-protect-against","title":"What BlindDrop does not protect against"},{"id":"next-steps","title":"Next steps"}]},{"slug":"install","title":"Install","summary":"Download the desktop app or optional CLI, and review current signing and platform status.","headings":[{"id":"mac-app-recommended","title":"Mac app (recommended)"},{"id":"upgrading-the-mac-app","title":"Upgrading the Mac app"},{"id":"linux-desktop-app-deb-zip","title":"Linux desktop app (.deb / .zip)"},{"id":"windows-desktop-app-early-portable-zip-untested-on-windows","title":"Windows desktop app (early portable .zip, untested on Windows)"},{"id":"optional-cli","title":"Optional CLI"},{"id":"platform-and-license-status","title":"Platform and license status"},{"id":"building-from-source","title":"Building from source"},{"id":"uninstall","title":"Uninstall"},{"id":"next-step","title":"Next step"}]},{"slug":"quick-start","title":"Quick start","summary":"Create a vault, add a service, connect your agent app, and run your first authenticated call.","headings":[{"id":"with-the-mac-app","title":"With the Mac app"},{"id":"1-create-a-vault","title":"1. Create a vault"},{"id":"2-add-a-service","title":"2. Add a service"},{"id":"3-connect-your-agent-app","title":"3. Connect your agent app"},{"id":"4-make-your-first-authenticated-call","title":"4. Make your first authenticated call"},{"id":"daily-routine-from-here","title":"Daily routine from here"},{"id":"with-the-cli-optional","title":"With the CLI (optional)"},{"id":"whats-next","title":"What's next"}]},{"slug":"comparison","title":"How BlindDrop compares","summary":"Path-by-path comparison with 1Password, Sallyport, OneCLI, Infisical Agent Vault, Varlock, 1Claw, Composio, and sandboxes.","headings":[{"id":"the-short-version","title":"The short version"},{"id":"path-by-path-comparison","title":"Path-by-path comparison"},{"id":"cost-custody-and-setup-at-a-glance","title":"Cost, custody, and setup at a glance"},{"id":"tool-by-tool-notes-and-sources","title":"Tool-by-tool notes and sources"},{"id":"1password","title":"1Password"},{"id":"sallyport","title":"Sallyport"},{"id":"onecli","title":"OneCLI"},{"id":"infisical-agent-vault","title":"Infisical Agent Vault"},{"id":"varlock","title":"Varlock"},{"id":"1claw","title":"1Claw"},{"id":"composio","title":"Composio"},{"id":"sandboxed-and-cloud-environments","title":"Sandboxed and cloud environments"},{"id":"where-other-tools-win","title":"Where other tools win"},{"id":"what-blinddrop-does-not-claim-as-proven-yet","title":"What BlindDrop does not claim as proven yet"}]},{"slug":"services","title":"Adding services","summary":"Bundled templates, testing connections, typed secrets, groups, .env import, and Custom definitions.","headings":[{"id":"add-a-service-from-a-template","title":"Add a service from a template"},{"id":"popular-templates","title":"Popular templates"},{"id":"more-templates","title":"More templates"},{"id":"test-a-connection","title":"Test a connection"},{"id":"secrets-fields-and-reuse","title":"Secrets, fields, and reuse"},{"id":"reference-syntax","title":"Reference syntax"},{"id":"import-a-env-file","title":"Import a .env file"},{"id":"organize-with-groups","title":"Organize with groups"},{"id":"custom-connections-and-json-definitions","title":"Custom connections and JSON definitions"},{"id":"example-two-credentials-in-a-json-body","title":"Example: two credentials in a JSON body"},{"id":"mutual-tls-and-private-origins","title":"Mutual TLS and private origins"},{"id":"modal-functions","title":"Modal Functions"}]},{"slug":"agent-apps","title":"Connecting agent apps","summary":"Claude Code, Codex, Grok Build, Gemini CLI, other MCP hosts, plugins, and guard hooks.","headings":[{"id":"supported-agent-apps","title":"Supported agent apps"},{"id":"claude-code","title":"Claude Code"},{"id":"pre-approve-tools-and-add-deny-rules-optional","title":"Pre-approve tools and add deny rules (optional)"},{"id":"loading-the-plugin-from-a-plugin-directory","title":"Loading the plugin from a plugin directory"},{"id":"codex","title":"Codex"},{"id":"grok-build-formerly-cursor","title":"Grok Build (formerly Cursor)"},{"id":"gemini-cli","title":"Gemini CLI"},{"id":"other-agent-apps","title":"Other agent apps"},{"id":"what-happens-when-an-agent-calls-blinddrop","title":"What happens when an agent calls BlindDrop"},{"id":"what-the-guard-hook-covers","title":"What the guard hook covers"},{"id":"manual-cli-mcp-setups-without-the-mac-app","title":"Manual CLI MCP setups (without the Mac app)"}]},{"slug":"programs-and-sdks","title":"Programs and SDKs","summary":"Wrap scripts and official SDKs (including streaming) with run --app and run.","headings":[{"id":"agent-run-commands-run-app","title":"Agent-run commands (run --app)"},{"id":"sandboxed-shells","title":"Sandboxed shells"},{"id":"owner-terminal-commands-run","title":"Owner-terminal commands (run)"},{"id":"runnable-examples","title":"Runnable examples"},{"id":"ordinary-http-client","title":"Ordinary HTTP client"},{"id":"official-anthropic-sdk-with-streaming","title":"Official Anthropic SDK with streaming"},{"id":"what-fits-and-what-does-not","title":"What fits, and what does not"}]},{"slug":"unlocking-and-locking","title":"Unlocking, Touch ID, and locking","summary":"Multiple vaults, Passphrase / Touch ID / Without asking modes, and automatic locking.","headings":[{"id":"multiple-vaults","title":"Multiple vaults"},{"id":"unlocking-vaults","title":"Unlocking vaults"},{"id":"when-an-agent-calls-a-locked-connection","title":"When an agent calls a locked connection"},{"id":"unlock-modes-desktop-app","title":"Unlock modes (desktop app)"},{"id":"how-touch-id-and-without-asking-behave","title":"How Touch ID and Without asking behave"},{"id":"automatic-locking-desktop-app","title":"Automatic locking (desktop app)"},{"id":"per-vault-overrides","title":"Per-vault overrides"},{"id":"lock-all-closing-the-window-and-quit","title":"Lock All, closing the window, and Quit"}]},{"slug":"oauth","title":"OAuth sign-ins","summary":"Browser PKCE consent with Save and connect, provider notes, token rotation, and CLI login.","headings":[{"id":"what-the-provider-needs","title":"What the provider needs"},{"id":"sign-in-from-the-app","title":"Sign in from the app"},{"id":"behavior-during-sign-in","title":"Behavior during sign-in"},{"id":"re-authorizing-with-sign-in-again","title":"Re-authorizing with Sign in again…"},{"id":"provider-setup-notes","title":"Provider setup notes"},{"id":"github-oauth-app","title":"GitHub (OAuth app)"},{"id":"google-apis","title":"Google APIs"},{"id":"dropbox","title":"Dropbox"},{"id":"token-caching-rotation-and-errors","title":"Token caching, rotation, and errors"},{"id":"cli-oauth-login","title":"CLI OAuth login"}]},{"slug":"backup-and-recovery","title":"Vaults, backup, and recovery","summary":"Vault file locations, setup backups, fresh-install restore, passphrase changes, and Activity.","headings":[{"id":"where-blinddrop-stores-its-files","title":"Where BlindDrop stores its files"},{"id":"back-up-your-entire-setup","title":"Back up your entire setup"},{"id":"restore-a-setup-backup","title":"Restore a setup backup"},{"id":"export-a-single-encrypted-vault","title":"Export a single encrypted vault"},{"id":"locate-a-moved-vault-file","title":"Locate a moved vault file"},{"id":"change-a-vault-passphrase","title":"Change a vault passphrase"},{"id":"in-the-mac-app-or-browser-ui","title":"In the Mac app or browser UI"},{"id":"with-the-cli","title":"With the CLI"},{"id":"if-you-forget-a-passphrase","title":"If you forget a passphrase"},{"id":"activity-log","title":"Activity log"}]},{"slug":"troubleshooting","title":"Troubleshooting","summary":"Fixes organized by error code and symptom.","headings":[{"id":"macos-blocks-opening-blinddrop-unidentified-developer","title":"macOS blocks opening BlindDrop (\"unidentified developer\")"},{"id":"agent-returns-vaultlocked-or-timed-out-waiting-for-unlock","title":"Agent returns VAULT_LOCKED or timed out waiting for unlock"},{"id":"agent-says-agent-access-is-turned-off-in-blinddrop","title":"Agent says \"Agent access is turned off in BlindDrop\""},{"id":"agent-says-blinddrops-agent-endpoint-did-not-start-within-8-seconds-or-blinddrop-is-not-running","title":"Agent says \"BlindDrop's agent endpoint did not start within 8 seconds\" or \"BlindDrop is not running\""},{"id":"connection-fails-with-secretinvalid","title":"Connection fails with SECRET_INVALID"},{"id":"oauth-connection-fails-with-signinrefused-or-provider-returned-no-refresh-token","title":"OAuth connection fails with SIGN_IN_REFUSED or \"provider returned no refresh token\""},{"id":"request-fails-with-responseblocked","title":"Request fails with RESPONSE_BLOCKED"},{"id":"agent-does-not-see-blinddrops-tools-or-sees-them-twice","title":"Agent does not see BlindDrop's tools — or sees them twice"},{"id":"run-app-fails-inside-claude-code-or-codex","title":"run --app fails inside Claude Code or Codex"},{"id":"portunavailable-error","title":"PORT_UNAVAILABLE error"},{"id":"modal-connection-fails-with-upstreamerror-or-unsupportedoperation","title":"Modal connection fails with UPSTREAM_ERROR or UNSUPPORTED_OPERATION"},{"id":"a-registered-vault-shows-file-missing","title":"A registered vault shows \"File missing\""},{"id":"touch-id-without-asking-shows-unreadable","title":"Touch ID / Without asking shows \"Unreadable\""},{"id":"forgot-vault-passphrase","title":"Forgot vault passphrase"}]},{"slug":"reference","title":"Reference","summary":"MCP tools, all 26 error codes, CLI commands, settings fields, shortcuts, and limits.","headings":[{"id":"mcp-tools","title":"MCP tools"},{"id":"listconnections","title":"list_connections"},{"id":"executehttp","title":"execute_http"},{"id":"invokemodalfunction","title":"invoke_modal_function"},{"id":"requestconnection","title":"request_connection"},{"id":"error-codes","title":"Error codes"},{"id":"cli-commands","title":"CLI commands"},{"id":"settings-fields","title":"Settings fields"},{"id":"keyboard-shortcuts","title":"Keyboard shortcuts"},{"id":"limits","title":"Limits"},{"id":"requests-and-responses","title":"Requests and responses"},{"id":"agent-mcp-blinddrop-agent-timing","title":"Agent MCP (blinddrop agent) timing"},{"id":"vault-and-configuration-limits","title":"Vault and configuration limits"}]}]</script>
+<script src="../app.js" defer></script>
+</body>
+</html>

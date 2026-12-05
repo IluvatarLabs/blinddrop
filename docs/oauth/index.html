@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OAuth sign-ins — BlindDrop</title>
+<meta name="description" content="Browser PKCE consent with Save and connect, provider notes, token rotation, and CLI login.">
+<link rel="icon" type="image/png" href="../assets/app.png">
+<link rel="stylesheet" href="../styles.css">
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem("blinddrop-docs-theme");
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  } catch {}
+})();
+</script>
+</head>
+<body data-rel-prefix="../">
+<header class="topbar">
+  <div class="topbar-left">
+    <a class="brand" href="../">
+      <img src="../assets/app.png" width="24" height="24" alt="" class="brand-icon">
+      <span>BlindDrop</span>
+    </a>
+    <span class="topbar-sep" aria-hidden="true"></span>
+    <a class="topbar-docs" href="../">Documentation</a>
+  </div>
+  <div class="topbar-right">
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop/releases/latest" target="_blank" rel="noopener noreferrer">Download</a>
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch color theme" title="Switch color theme">Theme</button>
+  </div>
+</header>
+
+<details class="mobile-nav">
+  <summary>Browse documentation</summary>
+  <div class="mobile-nav-inner">
+    <nav aria-label="Documentation"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/" class="active" aria-current="page">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </div>
+</details>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation">
+    <div class="search-wrap">
+      <label class="sr-only" for="docs-search">Search documentation</label>
+      <input type="search" id="docs-search" placeholder="Search docs (/)" autocomplete="off" spellcheck="false">
+      <div class="search-results" id="search-results" hidden></div>
+    </div>
+    <nav class="nav-list" id="nav-list"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/" class="active" aria-current="page">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </aside>
+
+  <main class="content">
+    
+    <article class="article">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="../">Docs</a>
+        <span aria-hidden="true">/</span>
+        <span>OAuth sign-ins</span>
+      </nav>
+      <header class="article-head">
+        <h1>OAuth sign-ins</h1>
+        <p class="article-summary">Browser PKCE consent with Save and connect, provider notes, token rotation, and CLI login.</p>
+        <div class="article-meta">
+          <span>Source: <code>guide/oauth.md</code></span>
+          <a href="https://github.com/IluvatarLabs/blinddrop/edit/main/guide/oauth.md" target="_blank" rel="noopener noreferrer">Edit on GitHub</a>
+        </div>
+      </header>
+      <div class="prose"><p>BlindDrop can sign in to OAuth 2.0 providers through your system browser, store the resulting refresh token inside an encrypted vault, and automatically mint fresh access tokens for agents without ever revealing the tokens.</p>
+<div class="callout callout-note" role="note"><div class="callout-title">Note</div><p><strong>Verification status:</strong> OAuth browser consent, refresh, rotation, and revocation handling have been verified against controlled local OAuth servers. Live sign-ins against GitHub.com, Google, and Dropbox accounts have not yet been verified end to end.</p></div>
+<h2 id="what-the-provider-needs">What the provider needs<a class="anchor" href="#what-the-provider-needs" aria-label="Link to What the provider needs">#</a></h2>
+<p>To use OAuth with BlindDrop, register an ordinary OAuth client at your provider that supports:</p>
+<ul>
+<li>Authorization code grant with <strong>S256 PKCE</strong></li>
+<li>An HTTP loopback callback URL: <code>http://127.0.0.1:&lt;port&gt;/oauth/callback</code></li>
+<li>Refresh token issuance (offline access)</li>
+</ul>
+<p>Your browser runs on the same computer as BlindDrop. Device-code flow, OpenID Connect identity logins, OAuth discovery, custom URI schemes, and DPoP-bound grants are not supported.</p>
+<h2 id="sign-in-from-the-app">Sign in from the app<a class="anchor" href="#sign-in-from-the-app" aria-label="Link to Sign in from the app">#</a></h2>
+<ol>
+<li>Click <strong>New connection</strong> (<code>⌘N</code>) and pick <strong>GitHub (OAuth app)</strong>, <strong>Google APIs</strong>, <strong>Dropbox</strong>, or <strong>Custom</strong> (with authentication set to <strong>OAuth 2.0 refresh token</strong>).</li>
+<li>Enter your OAuth client ID (and client secret if required), API origin, scopes, and the vault field that will store the refresh token. You can place the refresh token in any unlocked vault.</li>
+<li>Register the callback URL shown in the sheet with your OAuth provider.</li>
+<li>Click <strong>Save and connect</strong>:
+<ul>
+<li>BlindDrop validates the form and saves any new client bundle first.</li>
+<li>Your default browser opens the provider's sign-in and consent page.</li>
+<li>After you approve, BlindDrop exchanges the authorization code, encrypts the refresh token into your vault, and adds the connection. Until sign-in finishes, the connection is not created.</li>
+</ul></li>
+</ol>
+<h3 id="behavior-during-sign-in">Behavior during sign-in<a class="anchor" href="#behavior-during-sign-in" aria-label="Link to Behavior during sign-in">#</a></h3>
+<ul>
+<li>BlindDrop runs <strong>one sign-in at a time</strong> with a <strong>5-minute timeout</strong>.</li>
+<li>Closing the BlindDrop window does <strong>not</strong> cancel an in-progress sign-in; reopening the window shows whether it is still waiting, succeeded, or failed.</li>
+<li>Clicking <strong>Cancel</strong>, denying consent, timing out, starting another sign-in, locking a required vault, <strong>Lock All</strong>, or <strong>Quit</strong> ends the attempt and rejects any late callback. Any client bundle you already saved stays saved so you can retry without re-entering it.</li>
+<li>If the refresh token was saved but the connection could not be saved, BlindDrop keeps the authorization and lets you click <strong>Save again</strong> without signing in a second time.</li>
+<li>If the fixed callback port you entered is already in use, sign-in fails with <code>PORT_UNAVAILABLE</code> — choose another port that matches your provider registration.</li>
+<li>If the provider returns an access token with <strong>no refresh token</strong>, sign-in fails with <code>UNSUPPORTED_RESPONSE</code> and nothing is saved. Check the provider notes below to make sure offline access / expiring user tokens are enabled.</li>
+</ul>
+<h3 id="re-authorizing-with-sign-in-again">Re-authorizing with Sign in again…<a class="anchor" href="#re-authorizing-with-sign-in-again" aria-label="Link to Re-authorizing with Sign in again…">#</a></h3>
+<p>If a provider revokes a grant or a refresh token expires, agents receive <code>SIGN_IN_REFUSED</code> without any API request being sent.</p>
+<ol>
+<li>Open the connection in BlindDrop and click <strong>Edit…</strong> (<code>⌘E</code>).</li>
+<li>Click <strong>Sign in again…</strong> next to the saved refresh token and complete browser consent.</li>
+</ol>
+<p>The previous grant and connection remain in place until the new grant succeeds.</p>
+<div class="callout callout-tip" role="note"><div class="callout-title">Tip</div><p><strong>Shared vs. separate refresh grants:</strong> If you create a second connection using a client bundle whose refresh field another connection already uses, BlindDrop gives the new connection its own refresh-grant secret automatically. If you intentionally share one refresh-token field across connections (for example via <strong>Duplicate</strong>), signing in on any of them replaces that grant for all of them with that connection's scopes — keep their scopes compatible or assign separate refresh fields.</p></div>
+<h2 id="provider-setup-notes">Provider setup notes<a class="anchor" href="#provider-setup-notes" aria-label="Link to Provider setup notes">#</a></h2>
+<p>These steps follow each provider's documentation:</p>
+<h3 id="github-oauth-app">GitHub (OAuth app)<a class="anchor" href="#github-oauth-app" aria-label="Link to GitHub (OAuth app)">#</a></h3>
+<ul>
+<li>Add <code>http://127.0.0.1/oauth/callback</code> to your OAuth app's callback URLs (keeping any callback URLs other apps already use). GitHub accepts any loopback port, so leave the port free.</li>
+<li><strong>Client secret</strong> is required.</li>
+<li>Keep the <code>offline_access</code> scope — or enable <strong>expiring user tokens</strong> for the OAuth app — so GitHub returns a refresh token.</li>
+<li>Each refresh rotates the refresh token; BlindDrop saves the new token automatically.</li>
+<li>GitHub Enterprise Server may not issue refresh tokens and is not covered by this template.</li>
+</ul>
+<h3 id="google-apis">Google APIs<a class="anchor" href="#google-apis" aria-label="Link to Google APIs">#</a></h3>
+<ul>
+<li>For a <strong>Desktop app</strong> OAuth client, Google accepts <code>http://127.0.0.1/oauth/callback</code> on any port. Enter the client secret too: although Google documents it as optional for Desktop clients, Google's token endpoint is reported to reject Desktop sign-ins without it.</li>
+<li>For a <strong>Web application</strong> OAuth client, register an exact <code>http://127.0.0.1:&lt;port&gt;/oauth/callback</code> redirect URI and enter that same fixed port in BlindDrop.</li>
+<li>BlindDrop sends <code>access_type=offline</code> and <code>prompt=consent</code> so repeat sign-ins still receive a refresh token.</li>
+<li>Enter the exact API origin (such as <code>https://www.googleapis.com</code> or another <code>https://&lt;api&gt;.googleapis.com</code> host) and exact scopes before clicking <strong>Save and connect</strong> (Google requires at least one scope; do not use <code>openid</code>, <code>email</code>, or <code>profile</code> identity scopes for API-only access).</li>
+</ul>
+<h3 id="dropbox">Dropbox<a class="anchor" href="#dropbox" aria-label="Link to Dropbox">#</a></h3>
+<ul>
+<li>Register an exact callback URI including a fixed port (<code>http://127.0.0.1:&lt;port&gt;/oauth/callback</code>) in the Dropbox App Console and set that same fixed port in BlindDrop.</li>
+<li>BlindDrop sends <code>token_access_type=offline</code> so Dropbox returns a refresh token.</li>
+<li>A PKCE public client (<code>clientAuth: &quot;none&quot;</code>) does not need an app secret.</li>
+<li>File uploads and downloads use <code>https://content.dropboxapi.com</code> and need their own connection separate from RPC calls on <code>https://api.dropboxapi.com</code>.</li>
+</ul>
+<h2 id="token-caching-rotation-and-errors">Token caching, rotation, and errors<a class="anchor" href="#token-caching-rotation-and-errors" aria-label="Link to Token caching, rotation, and errors">#</a></h2>
+<ul>
+<li><strong>Access token cache:</strong> Access tokens stay inside BlindDrop's memory until the provider's <code>expires_in</code> elapses (or for the rest of the session if <code>expires_in</code> is omitted). A <code>401</code> from the resource API is returned as-is without automatic refresh-and-replay.</li>
+<li><strong>Refresh token rotation:</strong> When a provider returns a new refresh token during a refresh, BlindDrop saves it to the encrypted vault before making the API request. (In the app, if a rotation happens at the exact moment an unlock rebuilds the app's session snapshot, that narrow one-exchange window can leave the session holding the previous refresh token until the next change or 24-hour renewal — or require <strong>Sign in again…</strong> if the provider revokes reused tokens.)</li>
+<li><strong>Refused sign-ins (<code>SIGN_IN_REFUSED</code>):</strong> If the token endpoint rejects the grant or client credentials (an OAuth error object on 4xx or HTTP 200, including provider-specific codes like GitHub's <code>bad_refresh_token</code>, or a <code>401</code> challenge), BlindDrop sends nothing to the API and returns <code>SIGN_IN_REFUSED</code> so the agent knows you need to sign in again or update the connection. Rate limits (<code>429</code>) and temporary server errors (<code>temporarily_unavailable</code>, <code>server_error</code>, <code>slow_down</code>) remain <code>UPSTREAM_ERROR</code>.</li>
+</ul>
+<h2 id="cli-oauth-login">CLI OAuth login<a class="anchor" href="#cli-oauth-login" aria-label="Link to CLI OAuth login">#</a></h2>
+<p>If you use the optional CLI without the Mac app, you can run browser consent from your terminal with <code>blinddrop oauth login</code>:</p>
+<ol>
+<li>Store the client secret in your vault (skip if your client uses <code>&quot;clientAuth&quot;: &quot;none&quot;</code>):</li>
+</ol>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop secret set google-client-secret</code></pre></div>
+<ol start="2">
+<li>Save a non-secret login definition JSON file (for example <code>google-drive.json</code>):</li>
+</ol>
+<div class="code-block"><div class="code-head"><span class="code-lang">json</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-json">{
+  &quot;issuer&quot;: &quot;https://accounts.google.com&quot;,
+  &quot;authorizationEndpoint&quot;: &quot;https://accounts.google.com/o/oauth2/v2/auth&quot;,
+  &quot;authorizationParameters&quot;: { &quot;access_type&quot;: &quot;offline&quot;, &quot;prompt&quot;: &quot;consent&quot; },
+  &quot;connection&quot;: {
+    &quot;origin&quot;: &quot;https://www.googleapis.com&quot;,
+    &quot;allowPrivate&quot;: false,
+    &quot;enabled&quot;: true,
+    &quot;auth&quot;: {
+      &quot;type&quot;: &quot;oauth2&quot;,
+      &quot;tokenEndpoint&quot;: &quot;https://oauth2.googleapis.com/token&quot;,
+      &quot;grant&quot;: &quot;refresh_token&quot;,
+      &quot;clientId&quot;: &quot;YOUR_CLIENT_ID.apps.googleusercontent.com&quot;,
+      &quot;clientAuth&quot;: &quot;body&quot;,
+      &quot;clientSecret&quot;: &quot;google-client-secret&quot;,
+      &quot;refreshSecret&quot;: &quot;google-drive-refresh&quot;,
+      &quot;scope&quot;: &quot;https://www.googleapis.com/auth/drive.readonly&quot;
+    }
+  }
+}</code></pre></div>
+<p>You can also store the client ID inside your vault and reference it with <code>&quot;clientIdSecret&quot;</code> instead of a literal <code>&quot;clientId&quot;</code> (provide one or the other, not both). Add <code>&quot;redirectPort&quot;: 53682</code> at the top level if your provider requires a fixed callback port, or optional <code>&quot;audience&quot;</code> / <code>&quot;resource&quot;</code> strings inside <code>auth</code> if your provider expects them.</p>
+<ol start="3">
+<li>Run <code>oauth login</code> (add <code>--no-browser</code> to print the authorization URL instead of launching your browser automatically):</li>
+</ol>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop oauth login google-drive ./google-drive.json</code></pre></div>
+<p>Unlock your vault at the prompt, approve in the browser, and wait for the terminal to print <code>OAuth grant and connection saved for the next session.</code> (The browser callback page only confirms receipt; wait for the CLI message before closing the terminal.)</p></div>
+      
+    <nav class="pager" aria-label="Previous and next pages">
+      <a class="pager-card" href="../unlocking-and-locking/"><span class="pager-dir">Previous</span><span class="pager-title">Unlocking, Touch ID, and locking</span></a>
+      <a class="pager-card pager-next" href="../backup-and-recovery/"><span class="pager-dir">Next</span><span class="pager-title">Vaults, backup, and recovery</span></a>
+    </nav>
+  
+    </article>
+  
+  </main>
+
+  <aside class="toc" aria-label="On this page"><div class="toc-sticky"><p class="toc-label">On this page</p><nav aria-label="On this page"><ul><li class="toc-l2"><a href="#what-the-provider-needs">What the provider needs</a></li><li class="toc-l2"><a href="#sign-in-from-the-app">Sign in from the app</a></li><li class="toc-l3"><a href="#behavior-during-sign-in">Behavior during sign-in</a></li><li class="toc-l3"><a href="#re-authorizing-with-sign-in-again">Re-authorizing with Sign in again…</a></li><li class="toc-l2"><a href="#provider-setup-notes">Provider setup notes</a></li><li class="toc-l3"><a href="#github-oauth-app">GitHub (OAuth app)</a></li><li class="toc-l3"><a href="#google-apis">Google APIs</a></li><li class="toc-l3"><a href="#dropbox">Dropbox</a></li><li class="toc-l2"><a href="#token-caching-rotation-and-errors">Token caching, rotation, and errors</a></li><li class="toc-l2"><a href="#cli-oauth-login">CLI OAuth login</a></li></ul></nav></div></aside>
+</div>
+
+<script id="docs-search-index" type="application/json">[{"slug":"overview","title":"Overview","summary":"How BlindDrop keeps API keys out of agent context, and where its security boundary ends.","headings":[{"id":"how-it-works","title":"How it works"},{"id":"what-blinddrop-protects-against","title":"What BlindDrop protects against"},{"id":"what-blinddrop-does-not-protect-against","title":"What BlindDrop does not protect against"},{"id":"next-steps","title":"Next steps"}]},{"slug":"install","title":"Install","summary":"Download the desktop app or optional CLI, and review current signing and platform status.","headings":[{"id":"mac-app-recommended","title":"Mac app (recommended)"},{"id":"upgrading-the-mac-app","title":"Upgrading the Mac app"},{"id":"linux-desktop-app-deb-zip","title":"Linux desktop app (.deb / .zip)"},{"id":"windows-desktop-app-early-portable-zip-untested-on-windows","title":"Windows desktop app (early portable .zip, untested on Windows)"},{"id":"optional-cli","title":"Optional CLI"},{"id":"platform-and-license-status","title":"Platform and license status"},{"id":"building-from-source","title":"Building from source"},{"id":"uninstall","title":"Uninstall"},{"id":"next-step","title":"Next step"}]},{"slug":"quick-start","title":"Quick start","summary":"Create a vault, add a service, connect your agent app, and run your first authenticated call.","headings":[{"id":"with-the-mac-app","title":"With the Mac app"},{"id":"1-create-a-vault","title":"1. Create a vault"},{"id":"2-add-a-service","title":"2. Add a service"},{"id":"3-connect-your-agent-app","title":"3. Connect your agent app"},{"id":"4-make-your-first-authenticated-call","title":"4. Make your first authenticated call"},{"id":"daily-routine-from-here","title":"Daily routine from here"},{"id":"with-the-cli-optional","title":"With the CLI (optional)"},{"id":"whats-next","title":"What's next"}]},{"slug":"comparison","title":"How BlindDrop compares","summary":"Path-by-path comparison with 1Password, Sallyport, OneCLI, Infisical Agent Vault, Varlock, 1Claw, Composio, and sandboxes.","headings":[{"id":"the-short-version","title":"The short version"},{"id":"path-by-path-comparison","title":"Path-by-path comparison"},{"id":"cost-custody-and-setup-at-a-glance","title":"Cost, custody, and setup at a glance"},{"id":"tool-by-tool-notes-and-sources","title":"Tool-by-tool notes and sources"},{"id":"1password","title":"1Password"},{"id":"sallyport","title":"Sallyport"},{"id":"onecli","title":"OneCLI"},{"id":"infisical-agent-vault","title":"Infisical Agent Vault"},{"id":"varlock","title":"Varlock"},{"id":"1claw","title":"1Claw"},{"id":"composio","title":"Composio"},{"id":"sandboxed-and-cloud-environments","title":"Sandboxed and cloud environments"},{"id":"where-other-tools-win","title":"Where other tools win"},{"id":"what-blinddrop-does-not-claim-as-proven-yet","title":"What BlindDrop does not claim as proven yet"}]},{"slug":"services","title":"Adding services","summary":"Bundled templates, testing connections, typed secrets, groups, .env import, and Custom definitions.","headings":[{"id":"add-a-service-from-a-template","title":"Add a service from a template"},{"id":"popular-templates","title":"Popular templates"},{"id":"more-templates","title":"More templates"},{"id":"test-a-connection","title":"Test a connection"},{"id":"secrets-fields-and-reuse","title":"Secrets, fields, and reuse"},{"id":"reference-syntax","title":"Reference syntax"},{"id":"import-a-env-file","title":"Import a .env file"},{"id":"organize-with-groups","title":"Organize with groups"},{"id":"custom-connections-and-json-definitions","title":"Custom connections and JSON definitions"},{"id":"example-two-credentials-in-a-json-body","title":"Example: two credentials in a JSON body"},{"id":"mutual-tls-and-private-origins","title":"Mutual TLS and private origins"},{"id":"modal-functions","title":"Modal Functions"}]},{"slug":"agent-apps","title":"Connecting agent apps","summary":"Claude Code, Codex, Grok Build, Gemini CLI, other MCP hosts, plugins, and guard hooks.","headings":[{"id":"supported-agent-apps","title":"Supported agent apps"},{"id":"claude-code","title":"Claude Code"},{"id":"pre-approve-tools-and-add-deny-rules-optional","title":"Pre-approve tools and add deny rules (optional)"},{"id":"loading-the-plugin-from-a-plugin-directory","title":"Loading the plugin from a plugin directory"},{"id":"codex","title":"Codex"},{"id":"grok-build-formerly-cursor","title":"Grok Build (formerly Cursor)"},{"id":"gemini-cli","title":"Gemini CLI"},{"id":"other-agent-apps","title":"Other agent apps"},{"id":"what-happens-when-an-agent-calls-blinddrop","title":"What happens when an agent calls BlindDrop"},{"id":"what-the-guard-hook-covers","title":"What the guard hook covers"},{"id":"manual-cli-mcp-setups-without-the-mac-app","title":"Manual CLI MCP setups (without the Mac app)"}]},{"slug":"programs-and-sdks","title":"Programs and SDKs","summary":"Wrap scripts and official SDKs (including streaming) with run --app and run.","headings":[{"id":"agent-run-commands-run-app","title":"Agent-run commands (run --app)"},{"id":"sandboxed-shells","title":"Sandboxed shells"},{"id":"owner-terminal-commands-run","title":"Owner-terminal commands (run)"},{"id":"runnable-examples","title":"Runnable examples"},{"id":"ordinary-http-client","title":"Ordinary HTTP client"},{"id":"official-anthropic-sdk-with-streaming","title":"Official Anthropic SDK with streaming"},{"id":"what-fits-and-what-does-not","title":"What fits, and what does not"}]},{"slug":"unlocking-and-locking","title":"Unlocking, Touch ID, and locking","summary":"Multiple vaults, Passphrase / Touch ID / Without asking modes, and automatic locking.","headings":[{"id":"multiple-vaults","title":"Multiple vaults"},{"id":"unlocking-vaults","title":"Unlocking vaults"},{"id":"when-an-agent-calls-a-locked-connection","title":"When an agent calls a locked connection"},{"id":"unlock-modes-desktop-app","title":"Unlock modes (desktop app)"},{"id":"how-touch-id-and-without-asking-behave","title":"How Touch ID and Without asking behave"},{"id":"automatic-locking-desktop-app","title":"Automatic locking (desktop app)"},{"id":"per-vault-overrides","title":"Per-vault overrides"},{"id":"lock-all-closing-the-window-and-quit","title":"Lock All, closing the window, and Quit"}]},{"slug":"oauth","title":"OAuth sign-ins","summary":"Browser PKCE consent with Save and connect, provider notes, token rotation, and CLI login.","headings":[{"id":"what-the-provider-needs","title":"What the provider needs"},{"id":"sign-in-from-the-app","title":"Sign in from the app"},{"id":"behavior-during-sign-in","title":"Behavior during sign-in"},{"id":"re-authorizing-with-sign-in-again","title":"Re-authorizing with Sign in again…"},{"id":"provider-setup-notes","title":"Provider setup notes"},{"id":"github-oauth-app","title":"GitHub (OAuth app)"},{"id":"google-apis","title":"Google APIs"},{"id":"dropbox","title":"Dropbox"},{"id":"token-caching-rotation-and-errors","title":"Token caching, rotation, and errors"},{"id":"cli-oauth-login","title":"CLI OAuth login"}]},{"slug":"backup-and-recovery","title":"Vaults, backup, and recovery","summary":"Vault file locations, setup backups, fresh-install restore, passphrase changes, and Activity.","headings":[{"id":"where-blinddrop-stores-its-files","title":"Where BlindDrop stores its files"},{"id":"back-up-your-entire-setup","title":"Back up your entire setup"},{"id":"restore-a-setup-backup","title":"Restore a setup backup"},{"id":"export-a-single-encrypted-vault","title":"Export a single encrypted vault"},{"id":"locate-a-moved-vault-file","title":"Locate a moved vault file"},{"id":"change-a-vault-passphrase","title":"Change a vault passphrase"},{"id":"in-the-mac-app-or-browser-ui","title":"In the Mac app or browser UI"},{"id":"with-the-cli","title":"With the CLI"},{"id":"if-you-forget-a-passphrase","title":"If you forget a passphrase"},{"id":"activity-log","title":"Activity log"}]},{"slug":"troubleshooting","title":"Troubleshooting","summary":"Fixes organized by error code and symptom.","headings":[{"id":"macos-blocks-opening-blinddrop-unidentified-developer","title":"macOS blocks opening BlindDrop (\"unidentified developer\")"},{"id":"agent-returns-vaultlocked-or-timed-out-waiting-for-unlock","title":"Agent returns VAULT_LOCKED or timed out waiting for unlock"},{"id":"agent-says-agent-access-is-turned-off-in-blinddrop","title":"Agent says \"Agent access is turned off in BlindDrop\""},{"id":"agent-says-blinddrops-agent-endpoint-did-not-start-within-8-seconds-or-blinddrop-is-not-running","title":"Agent says \"BlindDrop's agent endpoint did not start within 8 seconds\" or \"BlindDrop is not running\""},{"id":"connection-fails-with-secretinvalid","title":"Connection fails with SECRET_INVALID"},{"id":"oauth-connection-fails-with-signinrefused-or-provider-returned-no-refresh-token","title":"OAuth connection fails with SIGN_IN_REFUSED or \"provider returned no refresh token\""},{"id":"request-fails-with-responseblocked","title":"Request fails with RESPONSE_BLOCKED"},{"id":"agent-does-not-see-blinddrops-tools-or-sees-them-twice","title":"Agent does not see BlindDrop's tools — or sees them twice"},{"id":"run-app-fails-inside-claude-code-or-codex","title":"run --app fails inside Claude Code or Codex"},{"id":"portunavailable-error","title":"PORT_UNAVAILABLE error"},{"id":"modal-connection-fails-with-upstreamerror-or-unsupportedoperation","title":"Modal connection fails with UPSTREAM_ERROR or UNSUPPORTED_OPERATION"},{"id":"a-registered-vault-shows-file-missing","title":"A registered vault shows \"File missing\""},{"id":"touch-id-without-asking-shows-unreadable","title":"Touch ID / Without asking shows \"Unreadable\""},{"id":"forgot-vault-passphrase","title":"Forgot vault passphrase"}]},{"slug":"reference","title":"Reference","summary":"MCP tools, all 26 error codes, CLI commands, settings fields, shortcuts, and limits.","headings":[{"id":"mcp-tools","title":"MCP tools"},{"id":"listconnections","title":"list_connections"},{"id":"executehttp","title":"execute_http"},{"id":"invokemodalfunction","title":"invoke_modal_function"},{"id":"requestconnection","title":"request_connection"},{"id":"error-codes","title":"Error codes"},{"id":"cli-commands","title":"CLI commands"},{"id":"settings-fields","title":"Settings fields"},{"id":"keyboard-shortcuts","title":"Keyboard shortcuts"},{"id":"limits","title":"Limits"},{"id":"requests-and-responses","title":"Requests and responses"},{"id":"agent-mcp-blinddrop-agent-timing","title":"Agent MCP (blinddrop agent) timing"},{"id":"vault-and-configuration-limits","title":"Vault and configuration limits"}]}]</script>
+<script src="../app.js" defer></script>
+</body>
+</html>
