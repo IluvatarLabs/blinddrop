@@ -18,7 +18,8 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { homedir } from "node:os";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import process from "node:process";
 
 import { z } from "zod";
@@ -505,4 +506,73 @@ export function backupVault(vaultPath: string, targetPath: string): { path: stri
   }
 
   return { path: targetPath, size: archive.length };
+}
+
+/**
+ * Standard XDG autostart `.desktop` path on Linux: `$XDG_CONFIG_HOME/autostart/blinddrop.desktop`
+ * when `$XDG_CONFIG_HOME` is an absolute path, else `<home>/.config/autostart/blinddrop.desktop`.
+ */
+export function linuxAutostartPath(
+  env: NodeJS.ProcessEnv = process.env,
+  fallbackHome: string = homedir(),
+): string {
+  const xdg = env.XDG_CONFIG_HOME;
+  const configBase = typeof xdg === "string" && xdg.length > 0 && isAbsolute(xdg)
+    ? xdg
+    : join(env.HOME || fallbackHome, ".config");
+  return join(configBase, "autostart", "blinddrop.desktop");
+}
+
+function desktopExecValue(execPath: string): string {
+  if (typeof execPath !== "string" || execPath.length === 0 || /[\u0000-\u001f\u007f]/u.test(execPath)) {
+    throw new BlindDropError("INVALID_INPUT");
+  }
+  const fieldEscaped = execPath.replaceAll("%", "%%");
+  if (!/[\s"'\\><~|&;$*?#()`]/u.test(fieldEscaped)) {
+    return fieldEscaped;
+  }
+  // Freedesktop Desktop Entry spec applies two unescaping passes in order:
+  // (1) key-file string unescaping, then (2) Exec quoted-argument unescaping.
+  const execQuoted = `"${fieldEscaped.replace(/[\\"`$]/gu, (char) => `\\${char}`)}"`;
+  return execQuoted.replaceAll("\\", "\\\\");
+}
+
+/**
+ * Writes or removes the Linux XDG autostart `.desktop` entry for BlindDrop.
+ * Disabling never creates parent directories and succeeds if the file is absent.
+ */
+export function syncLinuxAutostart(
+  enabled: boolean,
+  execPath: string,
+  env: NodeJS.ProcessEnv = process.env,
+  fallbackHome: string = homedir(),
+): string {
+  const path = linuxAutostartPath(env, fallbackHome);
+  if (!enabled) {
+    try {
+      unlinkSync(path);
+    } catch (error) {
+      if (errorCode(error) !== "ENOENT") throw new BlindDropError("STORAGE_ERROR");
+    }
+    return path;
+  }
+  const contents = [
+    "[Desktop Entry]",
+    "Type=Application",
+    "Version=1.0",
+    "Name=BlindDrop",
+    "Comment=Local encrypted credentials for authorized agent requests",
+    `Exec=${desktopExecValue(execPath)}`,
+    "Icon=blinddrop",
+    "Terminal=false",
+    "X-GNOME-Autostart-enabled=true",
+    "",
+  ].join("\n");
+  try {
+    if (readFileSync(path, "utf8") === contents) return path;
+  } catch {
+    // Missing or unreadable file: write it fresh below.
+  }
+  writeOwnerFile(path, contents);
+  return path;
 }

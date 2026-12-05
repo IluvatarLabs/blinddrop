@@ -292,6 +292,37 @@ function tokenExpiry(expiresIn: number | undefined): number {
   return Date.now() + Math.max(0, expiresIn) * 1000;
 }
 
+
+/**
+ * The token endpoint answered with an OAuth error object instead of a token,
+ * or rejected the client's authentication with a 401 challenge. The error may
+ * be one of RFC 6749 section 5.2's codes or the provider's own (GitHub's
+ * `bad_refresh_token` and `incorrect_client_credentials`), and may arrive with
+ * a 4xx status or with HTTP 200, which the library reports as a token response
+ * missing its `access_token`. No API request was sent, and only the owner can
+ * fix it: an expired or revoked grant, a wrong client secret or key, or a
+ * client, scope or resource the provider does not accept. A rate limit or a
+ * temporary provider failure keeps `UPSTREAM_ERROR`.
+ */
+const TRANSIENT_TOKEN_ERRORS: ReadonlySet<string> = new Set([
+  "temporarily_unavailable",
+  "server_error",
+  "slow_down",
+]);
+
+function tokenRefused(error: unknown): boolean {
+  if (error instanceof oauth.WWWAuthenticateChallengeError) return error.status === 401;
+  let code: unknown;
+  if (error instanceof oauth.ResponseBodyError) {
+    if (error.status === 429) return false;
+    code = error.error;
+  } else if (error instanceof oauth.OperationProcessingError && error.code === oauth.INVALID_RESPONSE) {
+    const body: unknown = (error.cause as { body?: unknown } | undefined)?.body;
+    code = typeof body === "object" && body !== null ? (body as { error?: unknown }).error : undefined;
+  }
+  return typeof code === "string" && code.length > 0 && !TRANSIENT_TOKEN_ERRORS.has(code);
+}
+
 export class AuthSession {
   private readonly vaults: Map<string, VaultData>;
   private readonly defaultVault: string;
@@ -342,6 +373,7 @@ export class AuthSession {
       if (error instanceof BlindDropError) {
         throw error;
       }
+      if (tokenRefused(error)) throw new BlindDropError("SIGN_IN_REFUSED");
       throw new BlindDropError("UPSTREAM_ERROR");
     }
   }

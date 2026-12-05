@@ -53,7 +53,13 @@ test('owner CLI → stdio MCP → real HTTPS: credential placements and refresh 
       if (url.pathname === '/token') {
         tokenRequests++;
         const form = new URLSearchParams(body);
-        if (revoke || form.get('refresh_token') !== refresh || form.get('grant_type') !== 'refresh_token' ||
+        if (revoke) {
+          // GitHub's shape for an expired or revoked refresh token: an error object, no token.
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ error: 'bad_refresh_token', error_description: 'The refresh token passed is incorrect or expired.' }));
+          return;
+        }
+        if (form.get('refresh_token') !== refresh || form.get('grant_type') !== 'refresh_token' ||
             form.get('client_id') !== 'functional-client' || form.get('client_secret') !== first) {
           res.writeHead(400, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ error: 'invalid_grant' }));
@@ -178,6 +184,7 @@ test('owner CLI → stdio MCP → real HTTPS: credential placements and refresh 
   const resourceCalls = received.filter(path => path === '/identity').length;
   const revoked = await active.execute({ connection: 'oauth', path: '/identity' });
   assert.equal(revoked.isError, true);
+  assert.equal(revoked.structuredContent?.error?.code, 'SIGN_IN_REFUSED', 'a revoked grant tells the agent the owner must sign in again');
   assert.equal(received.filter(path => path === '/identity').length, resourceCalls);
   transcripts.push(await active.close()); active = null;
   const visible = JSON.stringify(transcripts) + await readFile(vault + '.events.jsonl', 'utf8');

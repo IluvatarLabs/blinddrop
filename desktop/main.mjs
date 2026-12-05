@@ -26,6 +26,10 @@ const SETTINGS_FILE = "settings.json";
 const VAULT_FILE = "vault.enc";
 const PRELOAD = fileURLToPath(new URL("preload.cjs", import.meta.url));
 const TRAY_ICON = fileURLToPath(new URL("assets/trayTemplate.png", import.meta.url));
+const APP_ICON = fileURLToPath(
+  new URL(process.platform === "win32" ? "assets/app.ico" : "assets/app.png", import.meta.url),
+);
+const LINUX_KEYRING_BACKENDS = new Set(["gnome_libsecret", "kwallet", "kwallet5", "kwallet6"]);
 const PLUGIN_ROOT = app.isPackaged
   ? join(process.resourcesPath, "plugin")
   : fileURLToPath(new URL("node_modules/blinddrop/plugin/", import.meta.url));
@@ -105,6 +109,8 @@ let tray = null;
 let configDir = "";
 /** @type {import("./integrations.mjs").IntegrationManager | null} */
 let integrations = null;
+/** @type {((enabled: boolean, execPath: string) => string) | null} */
+let syncLinuxAutostart = null;
 let integrationOperations = Promise.resolve();
 /**
  * The pending retry of failed integration refreshes; at most one at a time.
@@ -113,6 +119,8 @@ let integrationOperations = Promise.resolve();
 let integrationRetryTimer = null;
 /** An agent's unlock request arrived before the launch window existed. */
 let unlockRequestedAtLaunch = false;
+/** An agent's connection request arrived before the launch window existed. */
+let connectionRequestedAtLaunch = false;
 /** Power events currently bound to effective vault policies, by event name. */
 const powerListeners = new Map();
 /** @type {ReturnType<typeof setInterval> | null} */
@@ -272,8 +280,9 @@ function createWindow(screenName, inactive = false) {
     minHeight: screen.minHeight,
     resizable: screen.resizable,
     title: APP_TITLE,
-    titleBarStyle: "hiddenInset",
-    trafficLightPosition: { x: 14, y: 20 },
+    ...(process.platform === "darwin"
+      ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 20 } }
+      : { icon: APP_ICON }),
     backgroundColor: nativeBackgroundColor(),
     webPreferences: {
       preload: PRELOAD,
@@ -312,6 +321,11 @@ function createMainWindow(inactive = false, launch = false) {
   return mainWindowLoad;
 }
 
+function focusApp() {
+  if (process.platform === "darwin") app.focus({ steal: true });
+  else app.focus();
+}
+
 /**
  * Reopen the owner window: focus the one already open, else create it exactly as
  * the first launch did. One window at a time. A no-op until the owner server is
@@ -322,10 +336,12 @@ function showWindow() {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
+    focusApp();
     return;
   }
-  if (ui === null) return;
+  if (ui === null || mainWindowLoad === null) return;
   void createMainWindow();
+  focusApp();
 }
 
 /**
@@ -351,6 +367,7 @@ function openSettings(tab) {
     if (target.isMinimized()) target.restore();
     target.show();
     target.focus();
+    focusApp();
     return;
   }
   if (ui === null) return;
@@ -362,6 +379,7 @@ function openSettings(tab) {
   void settingsWindow.loadURL(
     `${ui.launchUrl}&screen=settings&tab=${encodeURIComponent(name)}`,
   );
+  focusApp();
 }
 
 /**
@@ -384,6 +402,7 @@ async function sendMainCommand(name) {
   if (target.isMinimized()) target.restore();
   target.show();
   target.focus();
+  focusApp();
   if (target === mainWindow && !target.isDestroyed()) target.webContents.send("command", name);
 }
 
@@ -419,7 +438,10 @@ function showUnlockRequest() {
     focused.moveTop();
   }
   refreshWindows();
-  if (focused === null) app.focus({ steal: true });
+  if (focused === null) {
+    if (process.platform === "darwin") app.focus({ steal: true });
+    else app.focus();
+  }
 }
 
 /**
@@ -489,16 +511,49 @@ function hasUnlockedVaults() {
   return ui?.hasUnlockedVaults() === true;
 }
 
+function canPromptTouchID() {
+  return (
+    process.platform === "darwin" &&
+    typeof systemPreferences.canPromptTouchID === "function" &&
+    systemPreferences.canPromptTouchID()
+  );
+}
+
+function promptTouchID(reason) {
+  if (!canPromptTouchID() || typeof systemPreferences.promptTouchID !== "function") {
+    return Promise.reject(new Error("Touch ID is not available."));
+  }
+  return systemPreferences.promptTouchID(reason);
+}
+
+function isEncryptionAvailable() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return false;
+    if (process.platform === "linux") {
+      // Fail closed unless a real OS keyring is active; never seal with basic_text.
+      if (typeof safeStorage.getSelectedStorageBackend !== "function") return false;
+      if (!LINUX_KEYRING_BACKENDS.has(safeStorage.getSelectedStorageBackend())) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Keep native commands aligned with the owner runtime's current lock state. */
 function refreshLockRequiredMenuItems() {
   const menu = Menu.getApplicationMenu();
-  if (menu === null) return;
-  const enabled = hasUnlockedVaults();
-  const lock = menu.getMenuItemById("command:lock");
-  if (lock !== null) lock.enabled = enabled;
-  for (const command of LOCK_REQUIRED_COMMANDS) {
-    const item = menu.getMenuItemById(`command:${command}`);
-    if (item !== null) item.enabled = enabled;
+  if (menu !== null) {
+    const enabled = hasUnlockedVaults();
+    const lock = menu.getMenuItemById("command:lock");
+    if (lock !== null) lock.enabled = enabled;
+    for (const command of LOCK_REQUIRED_COMMANDS) {
+      const item = menu.getMenuItemById(`command:${command}`);
+      if (item !== null) item.enabled = enabled;
+    }
+  }
+  if (process.platform !== "darwin" && tray !== null && !tray.isDestroyed()) {
+    tray.setContextMenu(buildTrayMenu());
   }
 }
 
@@ -563,132 +618,231 @@ function item(label, command, accelerator) {
   };
 }
 
-/** Build the one application menu. Roles keep their macOS labels and shortcuts. */
+/** Build the one application menu. macOS keeps its app menu; Linux and Windows use a standard menu bar. */
 function buildMenu() {
+  const lockItem = {
+    id: "command:lock",
+    label: "Lock All",
+    accelerator: process.platform === "darwin" ? "Command+L" : "Ctrl+L",
+    enabled: hasUnlockedVaults(),
+    click: () => {
+      if (hasUnlockedVaults()) void lockAll();
+      else refreshLockRequiredMenuItems();
+    },
+  };
   /** @type {import("electron").MenuItemConstructorOptions[]} */
-  const template = [
-    {
-      label: APP_TITLE,
-      submenu: [
-        item(`About ${APP_TITLE}`, "about"),
-        { type: "separator" },
+  const template = process.platform === "darwin"
+    ? [
         {
-          label: "Settings…",
-          accelerator: "Command+,",
-          click: () => openSettings(),
+          label: APP_TITLE,
+          submenu: [
+            item(`About ${APP_TITLE}`, "about"),
+            { type: "separator" },
+            {
+              label: "Settings…",
+              accelerator: "Command+,",
+              click: () => openSettings(),
+            },
+            { type: "separator" },
+            lockItem,
+            { type: "separator" },
+            { role: "hide" },
+            { role: "hideOthers" },
+            { role: "unhide" },
+            { type: "separator" },
+            { role: "quit" },
+          ],
         },
-        { type: "separator" },
         {
-          id: "command:lock",
-          label: "Lock All",
-          accelerator: "Command+L",
-          enabled: hasUnlockedVaults(),
-          click: () => {
-            if (hasUnlockedVaults()) void lockAll();
-            else refreshLockRequiredMenuItems();
-          },
+          label: "File",
+          submenu: [
+            item("New connection…", "new-connection", "Command+N"),
+            item("New secret…", "new-secret", "Shift+Command+N"),
+            { type: "separator" },
+            item("Import .env file…", "import-env"),
+            item("Import connection definition…", "import-json"),
+            { type: "separator" },
+            item("Open vault…", "open-vault", "Command+O"),
+            item("Export Encrypted Vault…", "backup"),
+            { type: "separator" },
+            { role: "close", label: "Close window" },
+          ],
         },
-        { type: "separator" },
-        { role: "hide" },
-        { role: "hideOthers" },
-        { role: "unhide" },
-        { type: "separator" },
-        { role: "quit" },
-      ],
-    },
-    {
-      label: "File",
-      submenu: [
-        item("New connection…", "new-connection", "Command+N"),
-        item("New secret…", "new-secret", "Shift+Command+N"),
-        { type: "separator" },
-        item("Import .env file…", "import-env"),
-        item("Import connection definition…", "import-json"),
-        { type: "separator" },
-        item("Open vault…", "open-vault", "Command+O"),
-        item("Export Encrypted Vault…", "backup"),
-        { type: "separator" },
-        { role: "close", label: "Close window" },
-      ],
-    },
-    {
-      label: "Edit",
-      submenu: [
-        { role: "undo" },
-        { role: "redo" },
-        { type: "separator" },
-        { role: "cut" },
-        { role: "copy" },
-        { role: "paste" },
-        { role: "selectAll" },
-        { type: "separator" },
-        item("Find", "focus-search", "Command+F"),
-      ],
-    },
-    {
-      label: "View",
-      submenu: [
-        item("As list", "mode-list", "Command+1"),
-        item("As table", "mode-table", "Command+2"),
-        { type: "separator" },
-        item("Show sidebar", "toggle-sidebar", "Control+Command+S"),
-        { type: "separator" },
-        item("Connections", "view-connections"),
-        item("Secrets", "view-secrets"),
-        item("Activity", "view-activity"),
-        { type: "separator" },
-        { role: "togglefullscreen" },
-      ],
-    },
-    {
-      label: "Window",
-      submenu: [
-        { role: "minimize" },
-        { role: "zoom" },
-        { type: "separator" },
-        { role: "front" },
-      ],
-    },
-    {
-      role: "help",
-      submenu: [
         {
-          label: `${APP_TITLE} Help`,
-          click: () => {
-            void shell.openExternal(HELP_URL);
-          },
+          label: "Edit",
+          submenu: [
+            { role: "undo" },
+            { role: "redo" },
+            { type: "separator" },
+            { role: "cut" },
+            { role: "copy" },
+            { role: "paste" },
+            { role: "selectAll" },
+            { type: "separator" },
+            item("Find", "focus-search", "Command+F"),
+          ],
         },
-        item("Keyboard shortcuts", "shortcuts", "Command+/"),
-      ],
-    },
-  ];
+        {
+          label: "View",
+          submenu: [
+            item("As list", "mode-list", "Command+1"),
+            item("As table", "mode-table", "Command+2"),
+            { type: "separator" },
+            item("Show sidebar", "toggle-sidebar", "Control+Command+S"),
+            { type: "separator" },
+            item("Connections", "view-connections"),
+            item("Secrets", "view-secrets"),
+            item("Activity", "view-activity"),
+            { type: "separator" },
+            { role: "togglefullscreen" },
+          ],
+        },
+        {
+          label: "Window",
+          submenu: [
+            { role: "minimize" },
+            { role: "zoom" },
+            { type: "separator" },
+            { role: "front" },
+          ],
+        },
+        {
+          role: "help",
+          submenu: [
+            {
+              label: `${APP_TITLE} Help`,
+              click: () => {
+                void shell.openExternal(HELP_URL);
+              },
+            },
+            item("Keyboard shortcuts", "shortcuts", "Command+/"),
+          ],
+        },
+      ]
+    : [
+        {
+          label: "File",
+          submenu: [
+            item("New connection…", "new-connection", "Ctrl+N"),
+            item("New secret…", "new-secret", "Ctrl+Shift+N"),
+            { type: "separator" },
+            item("Import .env file…", "import-env"),
+            item("Import connection definition…", "import-json"),
+            { type: "separator" },
+            item("Open vault…", "open-vault", "Ctrl+O"),
+            item("Export Encrypted Vault…", "backup"),
+            { type: "separator" },
+            {
+              label: "Settings…",
+              accelerator: "Ctrl+,",
+              click: () => openSettings(),
+            },
+            lockItem,
+            { type: "separator" },
+            { role: "close", label: "Close window" },
+            { role: "quit", label: "Quit", accelerator: "Ctrl+Q" },
+          ],
+        },
+        {
+          label: "Edit",
+          submenu: [
+            { role: "undo" },
+            { role: "redo" },
+            { type: "separator" },
+            { role: "cut" },
+            { role: "copy" },
+            { role: "paste" },
+            { role: "selectAll" },
+            { type: "separator" },
+            item("Find", "focus-search", "Ctrl+F"),
+          ],
+        },
+        {
+          label: "View",
+          submenu: [
+            item("As list", "mode-list", "Ctrl+1"),
+            item("As table", "mode-table", "Ctrl+2"),
+            { type: "separator" },
+            item("Show sidebar", "toggle-sidebar", "Ctrl+Shift+S"),
+            { type: "separator" },
+            item("Connections", "view-connections"),
+            item("Secrets", "view-secrets"),
+            item("Activity", "view-activity"),
+            { type: "separator" },
+            { role: "togglefullscreen" },
+          ],
+        },
+        {
+          label: "Window",
+          submenu: [
+            { role: "minimize" },
+            { role: "close" },
+          ],
+        },
+        {
+          role: "help",
+          submenu: [
+            {
+              label: `${APP_TITLE} Help`,
+              click: () => {
+                void shell.openExternal(HELP_URL);
+              },
+            },
+            item("Keyboard shortcuts", "shortcuts", "Ctrl+/"),
+            { type: "separator" },
+            item(`About ${APP_TITLE}`, "about"),
+          ],
+        },
+      ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
   refreshLockRequiredMenuItems();
 }
 
-/**
- * The menu-bar (status bar) presence that keeps the app reachable with no
- * window. Its bundled template image renders as a monochrome icon that adapts
- * to light and dark menu bars.
- * Exactly two items: open the window, or quit everything. Left-clicking the
- * icon also opens or focuses the window.
- */
-function createTray() {
-  const image = nativeImage.createFromPath(TRAY_ICON);
-  image.setTemplateImage(true);
-  tray = new Tray(image);
-  tray.setToolTip(APP_TITLE);
-  const contextMenu = Menu.buildFromTemplate([
+function buildTrayMenu() {
+  return Menu.buildFromTemplate([
     { label: `Open ${APP_TITLE}`, click: () => showWindow() },
+    { label: "Settings…", click: () => openSettings() },
+    {
+      label: "Lock All",
+      enabled: hasUnlockedVaults(),
+      click: () => {
+        if (hasUnlockedVaults()) void lockAll();
+        else refreshLockRequiredMenuItems();
+      },
+    },
     { type: "separator" },
     { label: `Quit ${APP_TITLE}`, click: () => app.quit() },
   ]);
-  if (process.platform === "darwin") {
-    tray.on("right-click", () => tray?.popUpContextMenu(contextMenu));
-  } else {
-    tray.setContextMenu(contextMenu);
+}
+
+/**
+ * The menu-bar / system-tray presence that keeps the app reachable with no
+ * window. macOS uses the monochrome template icon; Linux and Windows use the
+ * colour app icon. All platforms expose Open, Settings, Lock All, and Quit.
+ */
+function createTray() {
+  try {
+    let image;
+    if (process.platform === "darwin") {
+      image = nativeImage.createFromPath(TRAY_ICON);
+      image.setTemplateImage(true);
+    } else if (process.platform === "win32") {
+      image = nativeImage.createFromPath(APP_ICON);
+    } else {
+      image = nativeImage.createFromPath(APP_ICON).resize({ width: 22, height: 22 });
+    }
+    tray = new Tray(image);
+    tray.setToolTip(APP_TITLE);
+    if (process.platform === "darwin") {
+      // Rebuild on each open so Lock All reflects the current unlocked state.
+      tray.on("right-click", () => tray?.popUpContextMenu(buildTrayMenu()));
+    } else {
+      tray.setContextMenu(buildTrayMenu());
+    }
+    tray.on("click", () => showWindow());
+  } catch {
+    tray = null;
   }
-  tray.on("click", () => showWindow());
 }
 
 /**
@@ -746,15 +900,23 @@ async function applySettings(settings) {
     : "system";
   refreshNativeAppearance();
   // Only touch the login item when the setting differs: macOS refuses the call for an
-  // unsigned build and logs an error even when nothing would change.
+  // unsigned build and logs an error even when nothing would change. Linux uses XDG autostart.
   const openAtLogin = value.openAtLogin === true;
-  if (app.getLoginItemSettings().openAtLogin !== openAtLogin) {
+  if (process.platform === "linux") {
+    try {
+      syncLinuxAutostart?.(openAtLogin, process.execPath);
+    } catch {
+      console.error("BlindDrop: could not update the Linux autostart entry.");
+    }
+  } else if (app.getLoginItemSettings().openAtLogin !== openAtLogin) {
     app.setLoginItemSettings({ openAtLogin });
   }
-  const showDockIcon = value.showDockIcon !== false;
-  if (app.dock !== undefined && app.dock.isVisible() !== showDockIcon) {
-    if (showDockIcon) await app.dock.show();
-    else app.dock.hide();
+  if (process.platform === "darwin" && app.dock !== undefined) {
+    const showDockIcon = value.showDockIcon !== false;
+    if (app.dock.isVisible() !== showDockIcon) {
+      if (showDockIcon) await app.dock.show();
+      else app.dock.hide();
+    }
   }
   const policies = typeof value.vaultLockPolicies === "object" &&
       value.vaultLockPolicies !== null && !Array.isArray(value.vaultLockPolicies)
@@ -767,11 +929,14 @@ async function applySettings(settings) {
     "sleep",
     value.lockOnSleep === true || policyUses("lockOnSleep", entry => entry === true),
   );
-  forwardPowerEvent(
-    "lock-screen",
-    "screen-lock",
-    value.lockOnScreenLock === true || policyUses("lockOnScreenLock", entry => entry === true),
-  );
+  // Electron delivers `lock-screen` on macOS and Windows only.
+  if (process.platform !== "linux") {
+    forwardPowerEvent(
+      "lock-screen",
+      "screen-lock",
+      value.lockOnScreenLock === true || policyUses("lockOnScreenLock", entry => entry === true),
+    );
+  }
   applyIdleLock(
     (value.idleLockMinutes > 0 && IDLE_LOCK_MINUTES.has(value.idleLockMinutes)) ||
       policyUses("idleLockMinutes", entry => entry > 0 && IDLE_LOCK_MINUTES.has(entry)),
@@ -896,11 +1061,36 @@ function registerBridge() {
   );
   ipcMain.handle("desktop:quick-unlock", (_event, name, owner) => quickUnlock(name, owner));
   ipcMain.handle("desktop:set-unlock-mode", (_event, name, mode) => setUnlockMode(name, mode));
-  // Touch ID only: the Keychain is not touched until the owner chooses Touch
-  // ID or Without asking, so an owner who keeps Passphrase gets no item.
+  // On macOS, check Touch ID only so the Keychain is never touched until the owner chooses
+  // Touch ID or Without asking. On Linux and Windows, also report safeStorage availability.
   ipcMain.handle("desktop:unlock-availability", () => ({
-    touchId: systemPreferences.canPromptTouchID(),
+    touchId: canPromptTouchID(),
+    encryption: process.platform === "darwin" ? null : isEncryptionAvailable(),
   }));
+}
+
+/**
+ * Automatic updates through update.electronjs.org, only in a signed build whose
+ * runtime manifest names the repository: that build's packaged package.json
+ * names it (forge.config.mjs), which update-electron-app reads; any other
+ * build, development or unsigned, never loads the module or checks. The module
+ * checks at launch and every 10 minutes, downloads in the background, then
+ * offers Restart. Restart quits through the ordinary Quit cleanup
+ * (`before-quit`), for Squirrel.Mac to install the new version and open it,
+ * locked. 0.7.0 is the first signed release, so no update has been installed
+ * this way yet. Called after the window is up; a failure here never affects the app.
+ */
+async function startUpdates() {
+  if (!app.isPackaged) return;
+  if (process.platform !== "darwin" && process.platform !== "win32") return;
+  try {
+    const manifest = JSON.parse(readFileSync(join(app.getAppPath(), "package.json"), "utf8"));
+    if (manifest.repository === undefined) return;
+    const { updateElectronApp } = await import("update-electron-app");
+    updateElectronApp();
+  } catch {
+    // Updating is a convenience; the app works without it.
+  }
 }
 
 /** Show a static message and quit. Never reports the cause, which can carry the URL. */
@@ -946,102 +1136,147 @@ function quit(event) {
       tray.destroy();
       tray = null;
     }
+    if (process.platform !== "darwin") app.releaseSingleInstanceLock();
     app.exit(0);
   });
 }
 
-// Electron quits when the last window closes unless this event is handled.
-// BlindDrop stays resident with its owner runtime and menu-bar item; Quit is
-// the only path that tears the runtime down.
-app.on("window-all-closed", () => {});
+// On macOS LaunchServices enforces a single instance per bundle. On Linux and
+// Windows, enforce one instance per userData directory so concurrent agent
+// launches or desktop clicks reuse the running app instead of starting a second.
+const gotSingleInstanceLock =
+  process.platform === "darwin" || app.requestSingleInstanceLock();
 
-app.on("activate", () => {
-  showWindow();
-});
-
-app.on("before-quit", event => {
-  quit(event);
-});
-
-app.whenReady().then(async () => {
-  nativeTheme.on("updated", refreshNativeAppearance);
-  const requestedVaultPath = parseVaultPath(process.argv);
-  if (requestedVaultPath === null) {
-    failStartup();
-    return;
-  }
-
-  let startOwnerUi;
-  let defaultVaultPath;
-  let readSettings;
-  try {
-    ({ startOwnerUi } = await import("blinddrop/dist/ui.js"));
-    ({ defaultVaultPath } = await import("blinddrop/dist/vault.js"));
-    ({ readSettings } = await import("blinddrop/dist/owner-files.js"));
-  } catch {
-    failStartup();
-    return;
-  }
-
-  let vaultPath;
-  try {
-    const defaultPath = defaultVaultPath();
-    configDir = dirname(defaultPath);
-    vaultPath =
-      requestedVaultPath ??
-      recordedVaultPath(join(configDir, SETTINGS_FILE)) ??
-      defaultPath;
-  } catch {
-    failStartup();
-    return;
-  }
-
-  try {
-    ui = await startOwnerUi({
-      vaultPath,
-      startupVaultPath: requestedVaultPath ?? undefined,
-      onUnlockRequested: handleUnlockRequest,
-      // An agent's call unlocked a Without asking vault with no window.
-      onUnlocked: () => {
-        refreshLockRequiredMenuItems();
-        refreshWindows();
-      },
-      quickUnlock: {
-        isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
-        encryptString: plainText => safeStorage.encryptString(plainText),
-        decryptString: encrypted => safeStorage.decryptString(encrypted),
-        canPromptTouchID: () => systemPreferences.canPromptTouchID(),
-        promptTouchID: reason => systemPreferences.promptTouchID(reason),
-      },
+if (!gotSingleInstanceLock) {
+  app.exit(0);
+} else {
+  if (process.platform !== "darwin") {
+    app.on("second-instance", () => {
+      showWindow();
     });
-  } catch {
-    failStartup();
-    return;
   }
 
-  // Quit from the page stops the server; the app follows it.
-  void ui.closed.then(() => quit(undefined));
+  // Electron quits when the last window closes unless this event is handled.
+  // BlindDrop stays resident with its owner runtime and menu-bar/tray item;
+  // Quit is the only path that tears the runtime down.
+  app.on("window-all-closed", () => {});
 
-  try {
-    const settings = readSettings(configDir);
-    integrations = createIntegrationManager({
-      configDir,
-      pluginRoot: PLUGIN_ROOT,
-      executablePath: process.execPath,
-      agentScript: AGENT_SCRIPT,
-    });
-    // Host CLIs run in the background; a slow host never delays the window.
-    refreshIntegrations();
-    await applySettings(settings);
-    registerBridge();
-    buildMenu();
-    createTray();
-    // The page decides which screen to show and calls `setScreen` for its size.
-    await createMainWindow(false, true);
-    // `ui` is null if the app began quitting while the window loaded.
-    const launchRequest = unlockRequestedAtLaunch && ui !== null ? ui.unlockRequest() : null;
-    if (launchRequest !== null) void handleUnlockRequest(launchRequest);
-  } catch {
-    failStartup();
-  }
-});
+  app.on("activate", () => {
+    showWindow();
+  });
+
+  app.on("before-quit", event => {
+    quit(event);
+  });
+
+  app.whenReady().then(async () => {
+    nativeTheme.on("updated", refreshNativeAppearance);
+    const requestedVaultPath = parseVaultPath(process.argv);
+    if (requestedVaultPath === null) {
+      failStartup();
+      return;
+    }
+
+    let startOwnerUi;
+    let defaultVaultPath;
+    let readSettings;
+    try {
+      ({ startOwnerUi } = await import("blinddrop/dist/ui.js"));
+      ({ defaultVaultPath } = await import("blinddrop/dist/vault.js"));
+      ({ readSettings, syncLinuxAutostart } = await import("blinddrop/dist/owner-files.js"));
+    } catch {
+      failStartup();
+      return;
+    }
+
+    let vaultPath;
+    try {
+      const defaultPath = defaultVaultPath();
+      configDir = dirname(defaultPath);
+      vaultPath =
+        requestedVaultPath ??
+        recordedVaultPath(join(configDir, SETTINGS_FILE)) ??
+        defaultPath;
+    } catch {
+      failStartup();
+      return;
+    }
+
+    try {
+      ui = await startOwnerUi({
+        vaultPath,
+        startupVaultPath: requestedVaultPath ?? undefined,
+        onUnlockRequested: handleUnlockRequest,
+        // An agent asked for a missing connection: come forward exactly as for
+        // an unlock request; the page then opens the form. Before the launch
+        // window exists, the launch window reads the request from its first
+        // state and the launch brings it forward; the check keeps a connection
+        // request from setting `unlockRequestedAtLaunch`.
+        onConnectionRequested: () => {
+          if (ui !== null && mainWindowLoad !== null) showUnlockRequest();
+          else connectionRequestedAtLaunch = true;
+        },
+        // An agent's call unlocked a Without asking vault with no window.
+        onUnlocked: () => {
+          refreshLockRequiredMenuItems();
+          refreshWindows();
+        },
+        quickUnlock: {
+          isEncryptionAvailable,
+          encryptString: plainText => {
+            if (!isEncryptionAvailable()) throw new Error("Encryption is not available.");
+            return safeStorage.encryptString(plainText);
+          },
+          decryptString: encrypted => {
+            if (!isEncryptionAvailable()) throw new Error("Encryption is not available.");
+            return safeStorage.decryptString(encrypted);
+          },
+          canPromptTouchID,
+          promptTouchID,
+        },
+      });
+    } catch {
+      failStartup();
+      return;
+    }
+
+    // Quit from the page stops the server; the app follows it.
+    void ui.closed.then(() => quit(undefined));
+
+    try {
+      const settings = readSettings(configDir);
+      integrations = createIntegrationManager({
+        configDir,
+        pluginRoot: PLUGIN_ROOT,
+        executablePath: process.execPath,
+        agentScript: AGENT_SCRIPT,
+      });
+      // Host CLIs run in the background; a slow host never delays the window.
+      refreshIntegrations();
+      registerBridge();
+      await applySettings(settings);
+      buildMenu();
+      createTray();
+      // The page decides which screen to show and calls `setScreen` for its size.
+      await createMainWindow(false, true);
+      // `ui` is null if the app began quitting while the window loaded.
+      const launchRequest = unlockRequestedAtLaunch && ui !== null ? ui.unlockRequest() : null;
+      if (launchRequest !== null) {
+        // If Touch ID or Without asking satisfies the launch unlock silently,
+        // `handleUnlockRequest` refreshes without focusing; bring the window
+        // forward afterwards when a connection request also arrived at launch.
+        void handleUnlockRequest(launchRequest).then(() => {
+          if (connectionRequestedAtLaunch && ui !== null && ui.unlockRequest() === null) {
+            showUnlockRequest();
+          }
+        });
+      } else if (connectionRequestedAtLaunch && ui !== null) {
+        showUnlockRequest();
+      }
+    } catch {
+      failStartup();
+      return;
+    }
+    if (ui !== null) void startUpdates();
+  });
+}

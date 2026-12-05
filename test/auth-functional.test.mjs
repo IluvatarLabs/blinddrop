@@ -218,7 +218,7 @@ test('OAuth client credentials use the supplied HTTPS transport, deduplicate acq
       AbortSignal.timeout(limits.timeoutMs),
       limits,
     ),
-    error => error?.code === 'UPSTREAM_ERROR' && error.message === 'The upstream request failed. Its outcome may be unknown.',
+    error => error?.code === 'SIGN_IN_REFUSED',
   );
   assert.equal(resourceRequests, beforeFailure, 'failed grant never dispatches the resource request');
 
@@ -348,7 +348,7 @@ test('JWT bearer sends a verified short-lived RS256 assertion to the fixed token
       AbortSignal.timeout(limits.timeoutMs),
       limits,
     ),
-    error => error?.code === 'UPSTREAM_ERROR',
+    error => error?.code === 'SIGN_IN_REFUSED',
   );
   assert.equal(jwtResourceRequests, beforeInvalidAssertion, 'invalid assertion stops before resource dispatch');
   session.close();

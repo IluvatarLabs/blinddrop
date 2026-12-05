@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/guard.mjs\""
+            "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/scripts/blinddrop.sh\" guard"
           }
         ]
       }

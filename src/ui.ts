@@ -11,6 +11,8 @@
 // writes, the setup-backup pause and renewal change only what it authorizes: a
 // broker over every connection whose secrets are unlocked, plus the locked
 // connections whose calls ask the owner to unlock. Closing the runtime ends it.
+// An agent may also ask for a missing connection by template; the page opens
+// that template's new-connection form, which only the owner fills and saves.
 // The Mac app can also supply Electron's safeStorage and Touch ID so a vault
 // the owner marks unlocks with a touch or without asking; its passphrase is
 // then also kept sealed in quick-unlock.ts's file, never in a response.
@@ -28,6 +30,7 @@ import { z } from "zod";
 import { DEFAULT_LIMITS } from "./broker.js";
 import { BlindDropError, publicError, type ErrorCode } from "./errors.js";
 import { errorStatus, startAgentEndpoint, type AgentAccess, type AgentEndpoint } from "./http.js";
+import type { ConnectionRequestInput } from "./mcp.js";
 import { obtainRefreshGrant, openSystemBrowser, type RefreshGrantRequest } from "./oauth-login.js";
 import {
   activityLogPath,
@@ -69,11 +72,14 @@ import {
   changePassphrase,
   disableSecret,
   enableSecret,
+  importEnvBatch,
   importEnvSecrets,
+  matchEnvRecipes,
   removeSecret,
   removeSecretField,
   setConnectionQualified,
   setSecretTyped,
+  type EnvRecipe,
 } from "./vault-admin.js";
 import {
   createVault,
@@ -104,6 +110,11 @@ const TEST_TTL_SECONDS = DEFAULT_LIMITS.timeoutMs / 1000 + 5;
 const RENEWAL_LEAD_MS = 60_000;
 /** An agent's unlock ask counts for this long; agents repeat asks while they wait. */
 const UNLOCK_ASK_MS = 5_000;
+/** The whole result of `request_connection`: it reports no outcome. */
+const CONNECTION_REQUESTED = "BlindDrop has asked the owner to add this connection. Continue other work and call " +
+  "list_connections later; do not call request_connection again for this service unless the owner asks.";
+/** Waiting connection requests kept at once; a request beyond them is not kept. */
+const MAX_CONNECTION_REQUESTS = 50;
 const CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'unsafe-inline'; " +
   "style-src 'unsafe-inline'; connect-src 'self'; img-src data:; form-action 'none'; " +
   "base-uri 'none'; frame-ancestors 'none'";
@@ -145,7 +156,21 @@ const SecretSetBody = z
 const SecretFieldRemoveBody = z.object({ vault: z.string(), name: z.string(), fieldId: z.string() }).strict();
 const SecretNameBody = z.object({ vault: z.string(), name: z.string() }).strict();
 const ParseEnvBody = z.object({ vault: z.string(), text: z.string() }).strict();
-const ImportEnvBody = z.object({ vault: z.string(), secrets: z.record(z.string(), z.string()) }).strict();
+const ImportEnvConnectionBody = z
+  .object({
+    recipe: z.string(),
+    name: z.string(),
+    values: z.record(z.string(), z.string()),
+  })
+  .strict();
+const ImportEnvBody = z
+  .object({
+    vault: z.string(),
+    secrets: z.record(z.string(), z.string()).default({}),
+    connections: z.array(ImportEnvConnectionBody).max(64).optional(),
+  })
+  .strict();
+const RecipeKeyUrlBody = z.object({ id: z.string() }).strict();
 const ConnectionSetBody = z
   .object({
     vault: z.string().default("default"),
@@ -186,6 +211,8 @@ const OAuthStartBody = z
   })
   .strict();
 const OAuthCancelBody = z.object({ id: z.string() }).strict();
+/** The page opened this agent connection request's form, or the owner dismissed it. */
+const ConnectionRequestDoneBody = z.object({ id: z.string() }).strict();
 
 export interface OwnerUiOptions {
   /** Register an explicitly selected archive before opening the owner page. */
@@ -204,6 +231,12 @@ export interface OwnerUiOptions {
   onUnlockRequested?: (request: UnlockRequest) => void;
   /** An agent's call unlocked a Without asking vault, with no request or window. */
   onUnlocked?: () => void;
+  /**
+   * Native notification of each new agent connection request, so the app can
+   * come forward as for an unlock request. Called after the request path has
+   * answered; it never delays or fails an agent request.
+   */
+  onConnectionRequested?: () => void;
   /** Host/test seam that opens the consent page; defaults to the system-browser launcher. */
   visitAuthorizationUrl?: (url: string, signal: AbortSignal) => Promise<void>;
   /**
@@ -339,6 +372,19 @@ interface UnlockAskRecord {
   at: number;
   connection: string | null;
   vaults: readonly string[];
+}
+
+/**
+ * An agent's request for a missing connection, in the owner state until the
+ * page opens its new-connection form or the owner dismisses it. It names no
+ * address, header or value.
+ */
+interface ConnectionRequest {
+  id: string;
+  /** A bundled recipe id (src/recipes.ts). */
+  template: string;
+  /** The agent's text, which the page shows as text. */
+  reason: string;
 }
 
 /**
@@ -488,6 +534,7 @@ function sendError(response: ServerResponse, error: unknown): void {
 /** One owner-facing loopback server. No process-global lifecycle. */
 export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
   const port = boundedPort(options.port, 0);
+  const recipes = RECIPES as readonly EnvRecipe[];
   const sessionPortOverride = options.sessionPort === undefined
     ? undefined
     : boundedPort(options.sessionPort, 0);
@@ -556,6 +603,10 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
   let sessionFilePublished = false;
   let unlockAsks: UnlockAskRecord[] = [];
   let unlockRequest: UnlockRequest | null = null;
+  // Oldest first, at most one per template (per reason for Custom) and
+  // MAX_CONNECTION_REQUESTS in all, in memory only; a lock keeps them, and
+  // turning Agent access off clears them.
+  let connectionRequests: ConnectionRequest[] = [];
   let sessionError: ErrorCode | null = null;
   let syncChain: Promise<void> = Promise.resolve();
   let authority = "";
@@ -651,9 +702,10 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
     if (!same) saveRegistry(registry, configDir);
     // Accepted and saved, so a failed open keeps the vault's choice. A sealed
     // passphrase belongs to the archive it opened: a vault created or opened
-    // under this name starts on Passphrase. A file that cannot be read is left
-    // as it is; only Passphrase or a removal rewrites it.
-    if (unlockChoices()(name) !== "unreadable") removeQuickUnlock(configDir, name);
+    // under this name starts on Passphrase. A file that cannot be read is
+    // reset, as Passphrase and a removal do, so no entry it held for this name
+    // can apply to the new archive.
+    removeQuickUnlock(configDir, name);
   }
 
   function hasRegisteredVaults(): boolean {
@@ -1049,7 +1101,7 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
   async function startEndpoint(settings: OwnerSettings): Promise<void> {
     // Refused until this sync computes the access, before any request is read.
     const started = await startAgentEndpoint(
-      sessionPortOverride ?? settings.sessionPort, agentToken, refusedAccess("BUSY"), recordAsk);
+      sessionPortOverride ?? settings.sessionPort, agentToken, refusedAccess("BUSY"), recordAsk, requestConnection);
     endpoint = started;
     endpointAccess = undefined;
     void started.closed.then(() => {
@@ -1155,12 +1207,14 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
    * Applies changed `sessionPort` and `sessionFile` settings: a port change
    * moves the listener, which closes every broker; turning `sessionFile` off
    * deletes the session file and replaces the token and broker, as renewal
-   * does, so no agent keeps access; turning it on writes the file.
+   * does, so no agent keeps access, and clears agents' connection requests;
+   * turning it on writes the file.
    */
   async function applySessionSettings(before: OwnerSettings, after: OwnerSettings): Promise<void> {
     const moved = sessionPortOverride === undefined && before.sessionPort !== after.sessionPort &&
       endpoint?.port !== after.sessionPort;
     const revoked = before.sessionFile && !after.sessionFile;
+    if (revoked) connectionRequests = [];
     if (moved) await closeEndpoint();
     if (moved || revoked) {
       await runSync("close", revoked);
@@ -1254,6 +1308,34 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
     });
   }
 
+  /**
+   * An agent asks the owner to add a connection. A request matching one
+   * already waiting (the same template; for Custom, which stands for any
+   * unlisted service, the same template and reason) changes nothing and
+   * raises nothing, and so does any request once 50 wait; otherwise the
+   * request is kept, whatever is locked, and the app is told. The call
+   * returns at once and reports no outcome; it reads and writes no connection.
+   */
+  function requestConnection(input: ConnectionRequestInput): object {
+    const waiting = connectionRequests.some(request => request.template === input.template &&
+      (input.template !== "custom" || request.reason === input.reason));
+    if (!waiting && connectionRequests.length < MAX_CONNECTION_REQUESTS) {
+      connectionRequests.push({ id: randomBytes(16).toString("base64url"), template: input.template, reason: input.reason });
+      const callback = options.onConnectionRequested;
+      // Fire-and-forget, as for an unlock request; after Quit nothing comes forward.
+      if (callback !== undefined && !stopped) {
+        setImmediate(() => {
+          try {
+            void Promise.resolve(callback()).catch(() => undefined);
+          } catch {
+            // The native layer owns its own failures.
+          }
+        });
+      }
+    }
+    return { message: CONNECTION_REQUESTED };
+  }
+
   function verify(supplied: string): void {
     const bytes = Buffer.from(supplied, "utf8");
     if (bytes.length !== tokenBytes.length || !timingSafeEqual(bytes, tokenBytes)) {
@@ -1288,6 +1370,7 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
       },
       sessionError,
       unlockRequest: currentUnlockRequest(),
+      connectionRequests,
       oauth: oauthAttempt?.view ?? null
     };
   }
@@ -1713,14 +1796,20 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
       POST: body => {
         const input = parse(ParseEnvBody, body);
         requireUnlocked(input.vault);
-        return { secrets: parseEnv(input.text) };
+        const secrets = parseEnv(input.text);
+        return { secrets, connections: matchEnvRecipes(secrets, recipes) };
       }
     }],
     ["/api/secret/import-env", {
       POST: body => {
         const input = parse(ImportEnvBody, body);
         const { path, passphrase } = requireUnlocked(input.vault);
-        importEnvSecrets(path, passphrase, input.secrets);
+        if (input.connections !== undefined && input.connections.length > 0) {
+          importEnvBatch(path, passphrase, input.vault, input.secrets, input.connections, recipes,
+            { path: connectionFile, vaultName: input.vault, configDir });
+        } else {
+          importEnvSecrets(path, passphrase, input.secrets);
+        }
         return written();
       }
     }],
@@ -1820,7 +1909,34 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
         }
       }
     }],
-    ["/api/recipes", { GET: () => ({ recipes: RECIPES }) }],
+    ["/api/recipes", { GET: () => ({ recipes }) }],
+    ["/api/recipes/open-key-url", {
+      POST: async body => {
+        requireAnyUnlocked();
+        const input = parse(RecipeKeyUrlBody, body);
+        const recipe = recipes.find(item => item.id === input.id);
+        const keyUrl = recipe?.keyUrl;
+        if (typeof keyUrl !== "string" || keyUrl.length === 0) throw new BlindDropError("INVALID_INPUT");
+        let target: URL;
+        try {
+          target = new URL(keyUrl);
+        } catch {
+          throw new BlindDropError("INVALID_INPUT");
+        }
+        if (target.protocol !== "https:" || target.username !== "" || target.password !== "") {
+          throw new BlindDropError("INVALID_INPUT");
+        }
+        await (options.visitAuthorizationUrl ?? openSystemBrowser)(target.href, new AbortController().signal);
+        return { ok: true };
+      }
+    }],
+    ["/api/connection-request/done", {
+      POST: body => {
+        const { id } = parse(ConnectionRequestDoneBody, body);
+        connectionRequests = connectionRequests.filter(request => request.id !== id);
+        return { ok: true };
+      }
+    }],
     ["/api/oauth/start", {
       POST: body => {
         requireAnyUnlocked();

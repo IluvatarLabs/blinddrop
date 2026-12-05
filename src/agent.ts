@@ -7,9 +7,10 @@
 // it writes elsewhere carries a token or credential.
 
 import { spawn } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { connect } from "node:net";
 import { homedir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, posix, win32 } from "node:path";
 import process from "node:process";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -43,8 +44,55 @@ const LAUNCH_POLL_MS = 100;
  * 60-second default.
  */
 const SEND_TIMEOUT_MS = DEFAULT_LIMITS.timeoutMs;
-/** The bundled runtime's place inside an app bundle. */
-const BUNDLED_CLI = join("Contents", "Resources", "app.asar", "node_modules", "blinddrop", "dist", "cli.js");
+/** The bundled runtime's place inside each platform's packaged app. */
+const DARWIN_BUNDLED_CLI = posix.join(
+  "Contents", "Resources", "app.asar", "node_modules", "blinddrop", "dist", "cli.js",
+);
+const PACKAGED_BUNDLED_CLI_POSIX = posix.join(
+  "resources", "app.asar", "node_modules", "blinddrop", "dist", "cli.js",
+);
+const PACKAGED_BUNDLED_CLI_WIN32 = win32.join(
+  "resources", "app.asar", "node_modules", "blinddrop", "dist", "cli.js",
+);
+
+const LINUX_LAUNCH_ENV_KEYS = [
+  "DISPLAY",
+  "WAYLAND_DISPLAY",
+  "XDG_RUNTIME_DIR",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_CACHE_HOME",
+  "XDG_CURRENT_DESKTOP",
+  // Chromium reads these with XDG_CURRENT_DESKTOP to tell the desktop (and its
+  // password store) apart; without KDE_SESSION_VERSION it takes KDE for KDE 4
+  // (base/nix/xdg_util.cc, GetDesktopEnvironment).
+  "KDE_SESSION_VERSION",
+  "KDE_FULL_SESSION",
+  "DESKTOP_SESSION",
+  "XDG_SESSION_TYPE",
+  "DBUS_SESSION_BUS_ADDRESS",
+  "XAUTHORITY",
+  "LANG",
+  "LC_ALL",
+] as const;
+
+const WIN32_LAUNCH_ENV_KEYS = [
+  "SystemRoot",
+  "WINDIR",
+  "USERPROFILE",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "TEMP",
+  "TMP",
+  "PATH",
+  "PATHEXT",
+  "HOMEDRIVE",
+  "HOMEPATH",
+  "ComSpec",
+  "ProgramData",
+  "SystemDrive",
+  "USERNAME",
+] as const;
 
 const ACCESS_OFF = "Agent access is turned off in BlindDrop.";
 const NOT_STARTED = "BlindDrop's agent endpoint did not start within 8 seconds.";
@@ -59,7 +107,8 @@ const CORE_INSTRUCTIONS = "BlindDrop uses the owner's credentials for you; you n
   "Never ask the owner to unlock, start a session, reload, reconnect or run a command.";
 
 const OWNER_INSTRUCTIONS = "Ask the owner only for what only the owner can give: task inputs such as placeholder " +
-  "values or Modal arguments, a credential or connection that has not been added, an OAuth sign-in in BlindDrop, " +
+  "values or Modal arguments, a credential that has not been added (for a missing connection, call " +
+  "request_connection instead of asking), an OAuth sign-in in BlindDrop, " +
   "or a decision after an unknown outcome. You may tell the owner that BlindDrop is waiting for an unlock it " +
   "already raised, and that BlindDrop does not hand credentials to other programs, so handing one over is an " +
   "owner step.";
@@ -70,35 +119,132 @@ const RUN_INSTRUCTIONS = "For an SDK or CLI program, run it with the command bel
   "the variables the program reads. If the program gets HTTP 423 VAULT_LOCKED, BlindDrop has asked the owner to " +
   "unlock: continue other work and run it again once list_connections shows the connection with available: true.";
 
+/** Windows has no `run --app` line until it has been run in the shells agent apps use there. */
+const RUN_UNAVAILABLE_ON_WINDOWS =
+  "Running SDK and command-line programs through BlindDrop is not available on Windows yet.";
+
 function sessionPath(): string {
   return join(dirname(defaultVaultPath()), "session.json");
 }
 
 /**
- * The app bundle this command runs from: the runtime file is the bundle's
- * bundled cli.js, and the executable sits in the bundle's Contents/MacOS.
+ * Resolves the launch target for a packaged BlindDrop app on macOS (`.app`
+ * bundle), Linux (executable beside `resources/app.asar`), or Windows (`.exe`
+ * beside `resources\app.asar`). Returns `undefined` for an unpackaged CLI.
  */
+export function resolveAppTarget(
+  script: string | undefined,
+  execPath: string,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  if (script === undefined || script === "" || execPath === "") return undefined;
+
+  if (platform === "darwin") {
+    const runtime = posix.resolve(script);
+    const suffix = `/${DARWIN_BUNDLED_CLI}`;
+    if (!runtime.endsWith(suffix)) return undefined;
+    const bundle = runtime.slice(0, -suffix.length);
+    if (bundle === "") return undefined;
+    return posix.dirname(posix.resolve(execPath)) === posix.join(bundle, "Contents", "MacOS")
+      ? bundle
+      : undefined;
+  }
+
+  if (platform === "linux") {
+    const runtime = posix.resolve(script);
+    const suffix = `/${PACKAGED_BUNDLED_CLI_POSIX}`;
+    if (!runtime.endsWith(suffix)) return undefined;
+    const appDir = runtime.slice(0, -suffix.length);
+    if (appDir === "") return undefined;
+    const resolvedExec = posix.resolve(execPath);
+    if (posix.dirname(resolvedExec) === appDir) return resolvedExec;
+    if (platform === process.platform) {
+      try {
+        const realExec = realpathSync(resolvedExec);
+        let realAppDir = appDir;
+        try {
+          realAppDir = realpathSync(appDir);
+        } catch {
+          // Keep logical appDir when only execPath is symlinked.
+        }
+        if (posix.dirname(realExec) === appDir || posix.dirname(realExec) === realAppDir) {
+          return realExec;
+        }
+      } catch {
+        // Non-existent or unreadable path is not a packaged executable.
+      }
+    }
+    return undefined;
+  }
+
+  if (platform === "win32") {
+    const runtime = win32.resolve(script);
+    const suffix = `\\${PACKAGED_BUNDLED_CLI_WIN32}`;
+    if (!runtime.toLowerCase().endsWith(suffix.toLowerCase())) return undefined;
+    let appDir = runtime.slice(0, -suffix.length);
+    if (appDir === "") return undefined;
+    if (/^[A-Za-z]:$/u.test(appDir)) appDir = `${appDir}\\`;
+    const normalizeWinDir = (dir: string): string =>
+      dir.length > 3 && dir.endsWith("\\") ? dir.replace(/\\+$/u, "") : dir;
+    const targetDir = normalizeWinDir(appDir).toLowerCase();
+    const resolvedExec = win32.resolve(execPath);
+    if (!resolvedExec.toLowerCase().endsWith(".exe")) return undefined;
+    if (normalizeWinDir(win32.dirname(resolvedExec)).toLowerCase() === targetDir) {
+      return resolvedExec;
+    }
+    if (platform === process.platform) {
+      try {
+        const realExec = realpathSync(resolvedExec);
+        let realAppDir = appDir;
+        try {
+          realAppDir = realpathSync(appDir);
+        } catch {
+          // Keep logical appDir when only execPath is symlinked.
+        }
+        if (
+          realExec.toLowerCase().endsWith(".exe") &&
+          (normalizeWinDir(win32.dirname(realExec)).toLowerCase() === targetDir ||
+            normalizeWinDir(win32.dirname(realExec)).toLowerCase() ===
+              normalizeWinDir(realAppDir).toLowerCase())
+        ) {
+          return realExec;
+        }
+      } catch {
+        // Non-existent or unreadable path is not a packaged executable.
+      }
+    }
+    return undefined;
+  }
+
+  return undefined;
+}
+
+/** The packaged app target this command runs from, or undefined for an unpackaged CLI. */
 export function appBundle(): string | undefined {
-  const script = process.argv[1];
-  if (script === undefined) return undefined;
-  const runtime = resolve(script);
-  if (!runtime.endsWith(`${sep}${BUNDLED_CLI}`)) return undefined;
-  const bundle = runtime.slice(0, -BUNDLED_CLI.length - 1);
-  return dirname(resolve(process.execPath)) === join(bundle, "Contents", "MacOS") ? bundle : undefined;
+  return resolveAppTarget(process.argv[1], process.execPath, process.platform);
+}
+
+/** The bundled `run --app` command for macOS and Linux, with POSIX quoting. */
+export function formatRunAppCommand(execPath: string, scriptPath: string): string {
+  // The same POSIX quoting the app's staged SKILL.md line uses.
+  const quote = (value: string): string => `'${value.replaceAll("'", `'"'"'`)}'`;
+  return `ELECTRON_RUN_AS_NODE=1 ${quote(execPath)} ${quote(posix.resolve(scriptPath))} run --app CONNECTION -- COMMAND`;
 }
 
 /** The exact `run --app` command for this runtime: the bundled one when it runs from an app. */
 export function runAppCommand(): string {
-  // The same POSIX quoting the app's staged SKILL.md line uses.
-  const quote = (value: string): string => `'${value.replaceAll("'", `'"'"'`)}'`;
   return appBundle() === undefined
     ? "blinddrop run --app CONNECTION -- COMMAND"
-    : `ELECTRON_RUN_AS_NODE=1 ${quote(process.execPath)} ${quote(resolve(process.argv[1]))} run --app CONNECTION -- COMMAND`;
+    : formatRunAppCommand(process.execPath, process.argv[1]);
 }
 
-/** The core rules first; the whole text stays far below Claude Code's 4,096-character limit. */
+/**
+ * The core rules first; the whole text stays far below Claude Code's 4,096-character limit.
+ * On Windows the `run --app` paragraph is one sentence saying it is not available yet.
+ */
 export function agentInstructions(): string {
-  return [CORE_INSTRUCTIONS, "", OWNER_INSTRUCTIONS, "", RUN_INSTRUCTIONS, runAppCommand()].join("\n");
+  const run = process.platform === "win32" ? [RUN_UNAVAILABLE_ON_WINDOWS] : [RUN_INSTRUCTIONS, runAppCommand()];
+  return [CORE_INSTRUCTIONS, "", OWNER_INSTRUCTIONS, "", ...run].join("\n");
 }
 
 /** Only `sessionFile: false` turns agent access off; an unreadable file does not. */
@@ -132,13 +278,75 @@ function accepts(mcpUrl: string): Promise<boolean> {
   });
 }
 
-/** LaunchServices starts one instance per bundle path, however many agents ask at once. */
-function launch(bundle: string): void {
-  const child = spawn("/usr/bin/open", ["-g", bundle], {
-    // Only PATH and HOME: ELECTRON_RUN_AS_NODE and host variables never reach the app.
-    env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: process.env.HOME ?? homedir() },
-    stdio: "ignore",
-  });
+/**
+ * Allowlisted environment for auto-launching the GUI app: ELECTRON_RUN_AS_NODE
+ * and agent-host variables never reach the app, while desktop display/session
+ * variables needed to open the window are preserved.
+ */
+export function buildLaunchEnv(
+  platform: NodeJS.Platform = process.platform,
+  sourceEnv: NodeJS.ProcessEnv = process.env,
+  fallbackHome: string = homedir(),
+): NodeJS.ProcessEnv {
+  if (platform === "darwin") {
+    return {
+      PATH: sourceEnv.PATH || "/usr/bin:/bin",
+      HOME: sourceEnv.HOME || fallbackHome,
+    };
+  }
+  if (platform === "linux") {
+    const env: NodeJS.ProcessEnv = {
+      PATH: sourceEnv.PATH || "/usr/local/bin:/usr/bin:/bin",
+      HOME: sourceEnv.HOME || fallbackHome,
+    };
+    for (const key of LINUX_LAUNCH_ENV_KEYS) {
+      const value = sourceEnv[key];
+      if (typeof value === "string" && value !== "") env[key] = value;
+    }
+    // Preserve Electron's explicit opt-out for unprivileged Linux environments
+    // (e.g. portable zip on Ubuntu 24.04+ with restricted userns); never set by default.
+    if (sourceEnv.ELECTRON_DISABLE_SANDBOX === "1") {
+      env.ELECTRON_DISABLE_SANDBOX = "1";
+    }
+    return env;
+  }
+  if (platform === "win32") {
+    const allowed = new Map<string, string>(
+      WIN32_LAUNCH_ENV_KEYS.map(key => [key.toUpperCase(), key]),
+    );
+    const env: NodeJS.ProcessEnv = {};
+    for (const [key, value] of Object.entries(sourceEnv)) {
+      const canonical = allowed.get(key.toUpperCase());
+      if (canonical !== undefined && typeof value === "string" && value !== "") {
+        env[canonical] = value;
+      }
+    }
+    env.USERPROFILE ??= fallbackHome;
+    return env;
+  }
+  return {
+    PATH: sourceEnv.PATH || "/usr/bin:/bin",
+    HOME: sourceEnv.HOME || fallbackHome,
+  };
+}
+
+/**
+ * Starts the packaged BlindDrop GUI app without inheriting ELECTRON_RUN_AS_NODE
+ * or host variables. On macOS LaunchServices enforces a single instance; on
+ * Linux and Windows the app itself enforces `app.requestSingleInstanceLock()`.
+ */
+function launch(target: string): void {
+  const child = process.platform === "darwin"
+    ? spawn("/usr/bin/open", ["-g", target], {
+        env: buildLaunchEnv("darwin"),
+        stdio: "ignore",
+      })
+    : spawn(target, [], {
+        detached: true,
+        env: buildLaunchEnv(process.platform),
+        stdio: "ignore",
+        ...(process.platform === "win32" ? { windowsHide: false } : {}),
+      });
   child.once("error", () => undefined);
   child.unref();
 }
@@ -208,11 +416,11 @@ function replyResult(error: SdkHttpError): CallToolResult {
 /** One call on one official client, closed when the host cancels and when the call ends. */
 async function send(
   session: SessionFileContents,
-  name: ToolName,
+  name: ToolName | "request_connection",
   input: unknown,
   signal: AbortSignal,
 ): Promise<Sent> {
-  const client = new Client({ name: "blinddrop-agent", version: "0.6.2" });
+  const client = new Client({ name: "blinddrop-agent", version: "0.7.0" });
   const transport = new StreamableHTTPClientTransport(new URL(session.mcpUrl), {
     requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
   });
@@ -253,7 +461,7 @@ async function send(
  * started only before the call first reaches it; once the app has answered,
  * a later connection failure returns that answer.
  */
-async function forward(name: ToolName, input: unknown, signal: AbortSignal): Promise<CallToolResult> {
+async function forward(name: ToolName | "request_connection", input: unknown, signal: AbortSignal): Promise<CallToolResult> {
   const reach: Reach = {};
   let lockedSince: number | undefined;
   let last: CallToolResult | undefined;
@@ -299,6 +507,7 @@ export async function serveAgent(): Promise<void> {
   const server = createToolServer(
     (name, input, signal) => forward(name, input, AbortSignal.any([signal, stopping.signal])),
     agentInstructions(),
+    (input, signal) => forward("request_connection", input, AbortSignal.any([signal, stopping.signal])),
   );
   const transport = new StdioServerTransport(process.stdin, process.stdout, {
     maxBufferSize: MAX_MCP_MESSAGE_BYTES,

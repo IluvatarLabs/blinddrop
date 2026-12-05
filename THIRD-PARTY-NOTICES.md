@@ -73,7 +73,9 @@ SOFTWARE.
 ## 0.3 standard components
 
 The HTTP MCP interface uses `@modelcontextprotocol/server` and its official
-`@modelcontextprotocol/node` adapter, both MIT licensed. The existing stdio
+`@modelcontextprotocol/node` adapter. Their package metadata declares
+Apache-2.0; their license file records the MCP project's transition from MIT
+to Apache-2.0 and keeps the MIT terms for earlier contributions. The existing stdio
 SDK remains in use. The shared HTTPS transport uses Node HTTP/TLS, stream
 pipelines and zlib decoders; no additional proxy framework or cryptography
 was copied. Portable owner browser launch uses MIT-licensed `open`. The
@@ -97,12 +99,11 @@ transitive dependencies are recorded in `package-lock.json`; those dependencies
 are governed by their own licenses.
 
 `blinddrop agent` forwards each tool call to the running app with the official
-MCP client, `@modelcontextprotocol/client` 2.0.0, used unmodified. It moves
-from a development consumer to a runtime dependency. Its package metadata
-declares the MIT license; its license file, the same one the
-`@modelcontextprotocol/server` runtime dependency carries, records the MCP
-project's transition from MIT to Apache-2.0. It brings these transitive runtime
-dependencies, previously development-only: `cross-spawn` 7.0.6,
+MCP client, `@modelcontextprotocol/client` 2.4.0, used unmodified. It moves
+from a development consumer to a runtime dependency. Its package metadata and
+license file are the same as the `@modelcontextprotocol/server` runtime
+dependency's above. It brings these transitive runtime
+dependencies, previously development-only: `cross-spawn` 7.1.2,
 `eventsource` 3.0.7, `eventsource-parser` 3.1.1, `pkce-challenge` 5.0.1,
 `path-key` 3.1.1, `shebang-command` 2.0.0 and `shebang-regex` 3.0.0 (MIT), and
 `which` 2.0.2 and `isexe` 2.0.0 (ISC). No source was copied into BlindDrop. The

@@ -12,6 +12,8 @@ import {
   errorResult,
   MAX_MCP_MESSAGE_BYTES,
   toolResult,
+  type ConnectionRequestHandler,
+  type ConnectionRequestInput,
   type ToolHandler
 } from "./mcp.js";
 import type { ConnectionMetadata } from "./types.js";
@@ -28,6 +30,7 @@ const ERROR_STATUS: Record<ErrorCode, number> = {
   UNLOCK_FAILED: 401,
   SECRET_NOT_FOUND: 404,
   SECRET_INVALID: 502,
+  SIGN_IN_REFUSED: 502,
   CONNECTION_NOT_FOUND: 404,
   ACCESS_DENIED: 403,
   UNSUPPORTED_OPERATION: 400,
@@ -88,6 +91,12 @@ export interface AgentAccess {
 
 /** Records that an agent request asked for these locked vaults ([] for the primary unlock). */
 export type UnlockAsk = (connection: string | null, vaults: readonly string[]) => void;
+
+/**
+ * Records an agent's request for a missing connection and returns the
+ * result at once, reporting no outcome. Only the owner runtime has one.
+ */
+export type ConnectionAsk = (input: ConnectionRequestInput) => object;
 
 interface Admission {
   access: AgentAccess;
@@ -241,6 +250,16 @@ function accessTools(access: AgentAccess, token: string, ask: UnlockAsk): ToolHa
 }
 
 /**
+ * `request_connection` under one request's access: recorded whatever is
+ * locked, so it never raises an unlock; refused only while nothing is served.
+ */
+function requestTool(access: AgentAccess, requestConnection: ConnectionAsk): ConnectionRequestHandler {
+  return async input => access.unavailable !== undefined
+    ? errorResult(new BlindDropError(access.unavailable))
+    : toolResult(requestConnection(input));
+}
+
+/**
  * The one agent request handler both listeners use. `admit` checks the caller
  * before anything else and returns the access the request keeps; `active`
  * holds every admitted request until it ends.
@@ -249,7 +268,8 @@ function agentHandler(
   admit: (request: IncomingMessage) => Admission,
   active: Map<AbortController, AgentAccess>,
   ask: UnlockAsk,
-  ended: (access: AgentAccess) => void
+  ended: (access: AgentAccess) => void,
+  requestConnection?: ConnectionAsk
 ): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
   return async (request, response) => {
     const { access, token } = admit(request);
@@ -304,7 +324,8 @@ function agentHandler(
           catch { throw new BlindDropError("INVALID_INPUT"); }
         }
         // A fresh stateless MCP server for this request, bound to its access.
-        const mcp = createMcpHandler(() => createToolServer(accessTools(access, token, ask)));
+        const mcp = createMcpHandler(() => createToolServer(accessTools(access, token, ask), undefined,
+          requestConnection === undefined ? undefined : requestTool(access, requestConnection)));
         try {
           await toNodeHandler(mcp)(request, response, parsed);
         } finally {
@@ -471,7 +492,8 @@ export async function startAgentEndpoint(
   port: number,
   token: string,
   access: AgentAccess,
-  ask: UnlockAsk
+  ask: UnlockAsk,
+  requestConnection: ConnectionAsk
 ): Promise<AgentEndpoint> {
   let current = access;
   let currentToken = token;
@@ -513,7 +535,7 @@ export async function startAgentEndpoint(
     if (Date.now() >= current.expiresAt) throw new BlindDropError("ACCESS_DENIED");
     authorize(request, authority, tokenBytes);
     return { access: current, token: currentToken };
-  }, active, ask, ended));
+  }, active, ask, ended, requestConnection));
 
   async function close(): Promise<void> {
     if (closePromise) return closePromise;

@@ -174,7 +174,17 @@ function mappedEnvironment(
     process.env,
   );
   // The bundled runtime runs as Node through this variable; the child must not.
-  if (app) delete environment.ELECTRON_RUN_AS_NODE;
+  if (app) {
+    if (process.platform === "win32") {
+      for (const existing of Object.keys(environment)) {
+        if (existing.toUpperCase() === "ELECTRON_RUN_AS_NODE") {
+          delete environment[existing];
+        }
+      }
+    } else {
+      delete environment.ELECTRON_RUN_AS_NODE;
+    }
+  }
   const setEnvironment = (name: string, value: string): void => {
     if (process.platform === "win32") {
       const normalized = name.toUpperCase();

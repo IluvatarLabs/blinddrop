@@ -26,8 +26,9 @@ contextBridge.exposeInMainWorld("desktop", {
   },
   /** @param {{ appearance: "system" | "light" | "dark", openAtLogin: boolean, showDockIcon: boolean, lockOnSleep: boolean, lockOnScreenLock: boolean, idleLockMinutes: 0 | 1 | 5 | 15 | 30 | 60, sessionPort: number }} settings */
   applySettings: settings => ipcRenderer.invoke("desktop:apply-settings", settings),
+  /** Each managed host's status under its id, `hosts` in display order, and `manual`, the app's own MCP server entry. */
   getIntegrations: () => ipcRenderer.invoke("desktop:get-integrations"),
-  /** @param {{ host: "claude" | "codex", action: "install" | "update" | "remove" }} input */
+  /** @param {{ host: string, action: "install" | "update" | "remove" }} input `host` is an id from `getIntegrations().hosts`. */
   manageIntegration: input => ipcRenderer.invoke("desktop:manage-integration", input),
   /**
    * Touch ID or Without asking unlock of one vault; resolves to a status code.

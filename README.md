@@ -1,223 +1,106 @@
 <p align="center">
-  <img src="desktop/assets/app.png" width="112" alt="BlindDrop icon" />
+  <img src="desktop/assets/app.png" width="96" alt="BlindDrop icon" />
 </p>
 
 <h1 align="center">BlindDrop</h1>
 
-> *“If you want to keep a secret, you must also hide it from yourself.”*
->
-> — George Orwell, *Nineteen Eighty-Four*
-
-BlindDrop lets your agents use API keys without putting those keys in their
-prompts, scripts, or client configuration.
-
-Think of a password manager's autofill, but for API requests. You store a key in
-an encrypted vault on your computer and choose which connections an agent can
-use. BlindDrop adds the key when it sends a request, checks the response, and
-returns the result.
-
-Providers receive their usual authentication. They do not need to change
-anything to work with BlindDrop.
+<p align="center">
+  <strong>Your coding agent uses your API keys without ever seeing them.</strong><br />
+  A free, open-source encrypted vault on your own machine. No sandbox, no account, no subscription.
+</p>
 
 <p align="center">
   <a href="https://github.com/IluvatarLabs/blinddrop/releases/latest">Download</a> ·
-  <a href="#install">Get started</a> ·
-  <a href="https://github.com/IluvatarLabs/blinddrop/issues">Bugs & ideas</a>
+  <a href="#install">Install</a> ·
+  <a href="guide/README.md">Documentation</a> ·
+  <a href="guide/comparison.md">Comparison</a> ·
+  <a href="https://github.com/IluvatarLabs/blinddrop/issues">Issues</a>
 </p>
 
 <p align="center">
-  <a href="assets/screenshots/connections.png"><img src="assets/screenshots/connections.png" width="960" alt="BlindDrop connections workspace with demo services organized into groups and separate vaults" /></a>
+  <a href="assets/screenshots/connections.png"><img src="assets/screenshots/connections.png" width="920" alt="BlindDrop workspace showing demo connections organized into groups across two vaults" /></a><br />
+  <sub>BlindDrop with demo data. No real credentials or connected accounts.</sub>
 </p>
 
-<p align="center"><strong>Encrypted secret library</strong></p>
-<p align="center">
-  <a href="assets/screenshots/secrets.png"><img src="assets/screenshots/secrets.png" width="960" alt="Encrypted secret library with hidden values in Personal and Work demo vaults" /></a>
-</p>
+## Why BlindDrop
 
-<p align="center"><strong>Service templates</strong></p>
-<p align="center">
-  <a href="assets/screenshots/templates.png"><img src="assets/screenshots/templates.png" width="960" alt="BlindDrop's service template chooser" /></a>
-</p>
+Giving an agent an API key, in a `.env` file, a shell variable or a prompt, gives it a copy that can end up in a transcript, a log or generated code. BlindDrop works like a password manager's autofill for API requests:
 
-<p align="center"><sub>BlindDrop 0.6.2 with demo data. No real credentials or connected accounts.</sub></p>
-
-## Why
-
-Giving an agent a key gives it a copy. That copy can end up in a conversation,
-a generated script, or a log.
-
-BlindDrop keeps the key in a local vault and makes requests on the agent's
-behalf. When an agent needs a locked vault, BlindDrop asks you to unlock it,
-unless you set that vault to unlock without asking. The agent can use the
-connections you allowed, but has no tool for reading their keys.
-
-Each vault is a file you own, with its own passphrase and lock state. You can
-copy it, back it up, and move it to another computer. Locking a vault makes
-the connections that need it unavailable until it is unlocked again. Saved keys
-remain encrypted in their vaults. There is no
-subscription or hosted account to maintain.
+- **No tool ever returns a key.** Agents use your connections through BlindDrop's MCP tools, or run SDKs and scripts through BlindDrop's `run --app` command, which BlindDrop gives them and which hands the program only a temporary local token. BlindDrop adds the real credential to the HTTPS request it sends.
+- **Replies are checked before the agent sees them.** BlindDrop decodes compressed replies (gzip, deflate, Brotli), drops cookies, and blocks or cuts off a reply that echoes a credential back.
+- **Vaults you own, on your machine.** Keys live in local files encrypted with scrypt and AES-256-GCM, each vault with its own passphrase. When an agent needs a locked vault, BlindDrop asks you to unlock it, unless you set that vault to open without asking. Locking or quitting ends access until the next unlock. Services need no changes.
 
 ## Install
 
-Download the Mac app from the [BlindDrop 0.6.2 release](https://github.com/IluvatarLabs/blinddrop/releases/tag/v0.6.2), move **BlindDrop.app** into Applications, and open it. The download is for Apple silicon Macs and is unsigned and not notarized. The app includes its runtime: no Node installation, global CLI, PATH changes or terminal are needed.
+**Desktop app (recommended).** Download it from the [latest release](https://github.com/IluvatarLabs/blinddrop/releases/latest). The app carries its own runtime, so it needs no Node.js, command-line tool or `PATH` setup.
 
-If macOS blocks the first launch, follow [Apple's instructions for opening an app from an unidentified developer](https://support.apple.com/en-us/102445).
+- **Mac (Apple silicon):** unzip `BlindDrop-darwin-arm64-0.7.0.zip`, move **BlindDrop.app** to Applications and open it. It is signed with Developer ID and notarized by Apple, and checks for updates itself.
+- **Linux (`x86_64`, early):** download `blinddrop_0.7.0_amd64.deb` and install it with `sudo apt install ./blinddrop_0.7.0_amd64.deb`. A portable `BlindDrop-linux-x64-0.7.0.zip` is also attached, but it does not start as downloaded on Ubuntu (seen on 26.04), so use the `.deb` there. Used so far on one Ubuntu 26.04 desktop (GNOME on Wayland) with Claude Code; [Install](guide/install.md#linux-desktop-app-deb--zip) lists what is not yet tested on Linux.
+- **Windows (`x64`, experimental):** a portable `BlindDrop-win32-x64-0.7.0.zip` that has never been run on Windows. There, agent apps get BlindDrop's tools without the guard hook that steers them away from BlindDrop's own files, and running programs through BlindDrop (`run --app`) is not available yet. Testers are welcome on [Issues](https://github.com/IluvatarLabs/blinddrop/issues).
 
-1. Create a vault with a passphrase, or open an existing encrypted vault.
-2. Choose a connection template, enter its credential in the owner window, and save. Most templates then test it with one read-only request and show the provider's answer.
-3. Open **Settings → Sessions** and install the integration for Claude Code or local Codex. Follow the host trust/reload instruction shown there.
-4. Ask the agent to use that connection. If a vault it needs is locked, BlindDrop asks you to unlock it.
+Each release lists the SHA-256 of its files in `SHA256SUMS.txt`. To check a download, put both in one folder and run `shasum -a 256 -c --ignore-missing SHA256SUMS.txt` there (on Linux, `sha256sum -c --ignore-missing SHA256SUMS.txt`).
 
-With several vaults, Unlock remembers your last successful choice. Opening one vault gives you the workspace; others stay locked. **Unlock multiple…** prompts once for each vault's own passphrase, and you can Skip or Stop without undoing completed unlocks. A connection can select just the vaults it needs.
+Then:
 
-Connections hold service origins and authentication settings; Secrets hold the encrypted credentials they reference. A template identifies the credentials it needs. When editing a connection, you can choose an existing stored secret without re-entering its value. **Import .env** uses Node's standard dotenv parsing and lets you review names and selected rows before anything is saved.
+1. **Create a vault** with a passphrase on the Welcome screen.
+2. **Add a connection:** choose one of 46 service templates, or Custom, and paste your key. Most templates then test it with one read-only request. **Import .env…** turns standard variables such as `OPENAI_API_KEY` into ready connections in one confirmation.
+3. **Connect your agent app** in **Settings → Sessions**: **Install** for Claude Code, Codex, Grok Build or Gemini CLI, or **Copy MCP settings** for another app. Claude Code and Codex have been used with BlindDrop in real sessions on the Mac, and Claude Code on Linux; the others have not yet.
+4. **Ask your agent** to use the connection by name. If its vault is locked, BlindDrop brings up the unlock and the agent's call waits up to 20 seconds; after that the agent gets `VAULT_LOCKED` and tries again later. If you have not added a service yet, the agent can ask BlindDrop to open the form for it.
 
-Closing the window keeps the current session running. A normal Dock or menu-bar click reopens it; right-clicking the menu-bar icon offers Open and Quit. **Settings → General → Show Dock icon** can hide the Dock icon while leaving menu-bar access available. **Settings → Security** sets automatic-lock defaults; **Settings → Vaults** can override them for one vault. **Lock All** revokes access, including with no window open; **Quit** stops the app. Every launch starts locked; a vault set to Touch ID or Without asking in **Settings → Vaults → Unlock** then opens without its passphrase when an agent's call needs it or Unlock selects it at launch, Touch ID after a touch.
-
-To upgrade, quit BlindDrop, replace the app in Applications, then reopen it. Vaults and configuration stay outside the app bundle. There is no automatic updater; use the [release page](https://github.com/IluvatarLabs/blinddrop/releases). The app refreshes installed integrations at every launch, so a moved or replaced app keeps working. After upgrading from an earlier version, start one new Claude Code or Codex session.
-
-### Optional command-line package
-
-The CLI requires Node.js 22.13+ on the 22.x line or 23.5+, and npm. Download `blinddrop-0.6.2.tgz` from the release and install that file by its local path:
+**Command-line package (optional, Mac and Linux).** It needs Node.js 22.13 or later on the 22.x line, or 23.5 or later, and npm. Download `blinddrop-0.7.0.tgz` from the release and install it by its path:
 
 ```sh
-npm install --global --prefix "$HOME/.local" ./blinddrop-0.6.2.tgz
+npm install --global --prefix "$HOME/.local" ./blinddrop-0.7.0.tgz
 export PATH="$HOME/.local/bin:$PATH"
 blinddrop --help
 ```
 
-BlindDrop is not published to the npm registry. Install the release tarball by its path. These shell steps are only for CLI use. The CLI runs without Electron; the downloadable native app is macOS arm64 only, with no Windows or Linux desktop build.
+BlindDrop is not published to the npm registry. See [Install](guide/install.md) and [Quick start](guide/quick-start.md) for every step.
 
-## Optional CLI quick start
+## What the agent sees
 
-This example uses a GitHub personal access token to read your account. Create
-a token using GitHub's normal controls, then run these commands in your own
-terminal:
-
-```sh
-blinddrop init
-blinddrop secret set github-pat
-blinddrop connection set github \
-  --origin https://api.github.com \
-  --auth bearer --secret github-pat
-```
-
-Run `init` once to create the vault. Passphrases and keys are entered at hidden
-prompts. `github-pat` is the name of the saved key; `github` is the connection
-that uses it.
-
-Terminal administration operates one archive at a time, and `secret set`
-creates or replaces a single-value secret. Use the browser owner page or Mac app
-for registered multi-vault workflows, typed multi-field secrets and connections
-that draw fields from more than one vault.
-
-The installed package includes an HTTP client. With the user-local prefix
-above, make a request with:
-
-```sh
-blinddrop run github -- node "$HOME/.local/lib/node_modules/blinddrop/examples/request.mjs" /user
-```
-
-Unlock the vault when prompted. The command prints the HTTP status and your
-GitHub account details. The client receives a temporary local URL and session
-token; BlindDrop supplies the real GitHub token when it contacts the API.
-When the command exits, its helper stops.
-
-For another API, use its HTTPS origin and authentication format. See the
-[configuration reference](CONFIGURATION.md) and the [Fly.io walkthrough](FLY.md).
-
-## Running it
-
-- `blinddrop ui` opens an owner page in your browser to create, open, unlock or
-  lock any of several vaults, and to manage typed multi-field secrets,
-  connection groups and static connection templates through the Connections,
-  Secrets and Activity views. While it runs, agents reach it through one
-  endpoint, locked or unlocked; a call that needs a locked vault brings up its
-  unlock. The macOS app in `desktop/` shows the same page. Closing its main
-  window leaves the app running from the menu bar; Quit ends agent access.
-  See the
-  [configuration reference](CONFIGURATION.md#owner-gui).
-- App-managed [agent integrations](plugin/README.md) install, update and remove BlindDrop's Claude Code/local Codex plugin through each host's native plugin mechanism. Skills teach the workflow, supported hooks provide guidance, and authenticated MCP tools execute it. Configuration status is separate from a successful request. Unrelated host configuration is preserved.
-- `blinddrop run CONNECTION -- COMMAND ARGS…` runs a command with a local API
-  endpoint and a temporary session token. Existing SDKs can use it if they let
-  you configure their base URL and authentication header. Streaming is supported.
-- `blinddrop serve --http --allow CONNECTION` starts a helper in your terminal
-  for an independently launched MCP client. It prints the MCP URL and session
-  token to put in your client's configuration. Leave the helper running.
-- `blinddrop serve --allow CONNECTION` uses stdio for MCP clients that launch
-  their own helper. See the [client setup](CONFIGURATION.md#agent-session).
-
-Terminal sessions created by `serve` or `run` last one hour by default;
-`--ttl SECONDS` changes that. Stopping or expiring the helper ends its session.
-A new session gets a new token. The owner page and app instead recompute their
-implicit session as vaults and records change. The MCP tools are
-`list_connections`, `execute_http` and, for Modal connections,
-`invoke_modal_function`.
-
-App and CLI HTTP sessions share a randomly chosen port saved in Settings. If it
-is busy, BlindDrop advances to the next available port and saves the actual
-listener. Change the preference in **Settings → Sessions** or with CLI
-`--port PORT`; explicit `--port 0` stays temporary. App-managed integrations
-follow the actual endpoint without a host reload.
-
-The [client guide](CLIENTS.md) covers MCP configuration, the Claude SDK,
-ordinary HTTP clients, and OAuth APIs. BlindDrop supports common API-key
-placements, Basic authentication, OAuth grants, JWT bearer exchange, AWS
-SigV4, and client TLS certificates. Native database connections, SSH,
-WebSocket, gRPC, and browser login automation are outside this release, except
-the bounded Modal Function invocation through Modal's official SDK.
-
-## Your vault
-
-BlindDrop's default configuration directory can contain the default encrypted
-vault and these owner-side files:
+From a test run with a disposable key against a local server, as the test script summarizes it: the agent's first call is answered, and a reply that echoes the key back is blocked.
 
 ```text
-~/.config/blinddrop/
-├── vault.enc               default encrypted vault of secret values
-├── vaults.json             vault names and paths, never passphrases
-├── connections.json        origins, authentication settings and secret references
-├── groups.json             connection groups
-├── settings.json           owner page and app settings
-└── vault.enc.events.jsonl  request outcomes, without keys or request bodies
+-> execute_http GET /v1/account via demo-api
+   HTTP 200 {"account":"demo-workspace","plan":"developer","auth_verified":true}
+
+-> execute_http GET /v1/debug/reflect (endpoint echoes Authorization header)
+   BLOCKED RESPONSE_BLOCKED: The upstream response contains credential material.
 ```
 
-Other encrypted vault files may live anywhere you choose. Each has its own
-passphrase and lock state. A typed secret can hold several named fields, and a
-connection refers to the fields it needs as `vault#secret#field`.
-`connections.json` contains no stored secret values.
+## What it can do
 
-While the app or `blinddrop ui` runs with Agent access on, `session.json` holds
-the agent endpoint's local URL and token at mode 0600. It is removed when the
-app quits or Agent access is turned off. In the Mac app, `quick-unlock.json`
-holds the sealed passphrases of vaults set to Touch ID or Without asking.
+- **[46 service templates, Custom and `.env` import](guide/services.md):** OpenAI, Anthropic, GitHub, Stripe, AWS, Google APIs, Cloudflare, Slack, Hugging Face and more, plus keys in headers, query strings, JSON or form fields, Basic authentication, OAuth, JWT bearer exchange, AWS SigV4 and client TLS certificates.
+- **[Agent apps](guide/agent-apps.md):** one-click setup for Claude Code, Codex, Grok Build and Gemini CLI, and a copyable MCP entry for any other app.
+- **[Programs and SDKs](guide/programs-and-sdks.md):** run scripts and official SDKs, streaming included, through BlindDrop's `run --app` command when they let you set a base URL.
+- **[Unlocking and locking](guide/unlocking-and-locking.md):** several vaults with their own passphrases; optional Touch ID on a Mac (not yet tried with a real fingerprint) or no prompt at all (**Without asking**); and locking on sleep, idle or, on Mac and Windows, screen lock.
+- **[OAuth sign-ins](guide/oauth.md):** **Save and connect** runs the provider's browser sign-in and keeps the refresh token in your vault.
+- **[Backup and recovery](guide/backup-and-recovery.md):** back up your whole setup, restore it on a new machine, or export one encrypted vault. Activity records requests without keys or request bodies.
 
-Use **Back Up Setup** to copy all registered encrypted vaults plus connection definitions, registry, groups and settings. Each vault retains its own passphrase. The other files are owner-only plaintext metadata and references; session tokens, sealed passphrases and Activity are excluded. A missing archive fails the backup instead of silently producing an incomplete copy.
+## What it does not do
 
-Use **Restore Setup** before adding vault or connection data to a new installation. A first launch containing only saved preferences is accepted and those preferences are replaced by the backup. Registered vaults, connections, groups or unknown files prevent restore. Restore rebases archive paths, starts with every vault locked, and never merges or overwrites existing data. **Export Encrypted Vault** copies one archive only. There is no passphrase recovery bypass. `blinddrop passwd` re-encrypts the selected vault; older backups still need their old passphrase.
+BlindDrop is a local vault and helper, not a sandbox.
 
-BlindDrop protects credentials through its own interfaces. Your agent harness
-and operating system must restrict access to the vault's unlock input and the
-helper's files and memory. An unrestricted agent on your machine can bypass
-that boundary.
+- Your agent app and operating system must keep an agent away from `~/.config/blinddrop/`, your unlock input and BlindDrop's memory. Connection definitions there are plain files (they hold no keys), so an agent allowed to edit that folder is outside what BlindDrop protects.
+- The API you call receives the real key and must be trusted with it. The reply check looks for the key itself, so it cannot catch a hostile API that disguises a key before echoing it, and BlindDrop cannot stop an agent from misusing what a key allows.
+- Fixed-endpoint command-line tools such as `gh`, native database connections, SSH, WebSocket, browser login automation and general gRPC (Modal Functions excepted) are not supported.
 
-The API receives the real credential and must be trusted with it. BlindDrop
-blocks direct credential echoes, including across streamed chunks, but cannot
-prevent a malicious API from disguising a key in its response. It also cannot
-prevent an agent from misusing an action its key permits. See the
-[security policy](SECURITY.md) for the full boundary.
+See [what BlindDrop does not protect against](guide/overview.md#what-blinddrop-does-not-protect-against) and the [security policy](SECURITY.md).
+
+## Requirements
+
+- **Mac app:** macOS 13 (Ventura) or later on Apple silicon.
+- **Linux app:** `x86_64`; on Ubuntu, the `.deb`.
+- **Windows app:** `x64`, experimental and untested.
+- **Command-line package:** Node.js `^22.13.0 || >=23.5.0` and npm, on macOS or Linux.
 
 ## Documentation
 
-- [Client guide](CLIENTS.md) — connect MCP hosts, SDKs, and HTTP clients
-- [Plugin](plugin/README.md) — app-managed Claude Code/local Codex integrations and manual skills
-- [macOS app](desktop/README.md) — build the app that hosts the owner page
-- [Configuration](CONFIGURATION.md) — authentication, connections, backup, and limits
-- [Fly.io](FLY.md) — set up and use a Fly connection
-- [OAuth](OAUTH.md) — browser consent and saved refresh grants
-- [Contributing](CONTRIBUTING.md) — development and checks
-- [Security](SECURITY.md) — reporting and trust boundaries
-- [Changelog](CHANGELOG.md) — release history
+- [User guide](guide/README.md): [overview](guide/overview.md), [install](guide/install.md), [quick start](guide/quick-start.md), [adding services](guide/services.md), [agent apps](guide/agent-apps.md), [programs and SDKs](guide/programs-and-sdks.md), [unlocking and locking](guide/unlocking-and-locking.md), [OAuth](guide/oauth.md), [backup and recovery](guide/backup-and-recovery.md), [troubleshooting](guide/troubleshooting.md), [reference](guide/reference.md) and [how BlindDrop compares](guide/comparison.md). In a checkout, `npm run docs` shows it as a local web page.
+- [Client guide](CLIENTS.md), [configuration reference](CONFIGURATION.md), [plugin](plugin/README.md), [desktop app](desktop/README.md), [Fly.io](FLY.md) and [OAuth](OAUTH.md) references.
+- [Changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md) and [security policy](SECURITY.md).
 
-PolyForm Noncommercial 1.0.0 (non-commercial use only). See [LICENSE](LICENSE).
-Adapted components retain their [third-party notices](THIRD-PARTY-NOTICES.md).
+## License
+
+BlindDrop is open source under the [Apache License 2.0](LICENSE), free for personal and commercial use. Adapted components keep their [third-party notices](THIRD-PARTY-NOTICES.md).

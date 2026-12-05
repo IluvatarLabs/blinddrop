@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import type { Broker } from "./broker.js";
 import { publicError } from "./errors.js";
+import { RECIPES } from "./recipes.js";
 import type { ModalInvokeInput, RequestInput } from "./types.js";
 
 export const MAX_MCP_MESSAGE_BYTES = 2 * 1024 * 1024;
@@ -59,6 +60,17 @@ const modalSchema = z
 
 const listSchema = z.object({}).strict();
 
+// A template id and a reason only: never an origin, header or value, so a key
+// the owner pastes goes only where the template or the owner says.
+const connectionRequestSchema = z
+  .object({
+    template: z.enum(RECIPES.map((recipe) => recipe.id) as [string, ...string[]]),
+    reason: z.string().min(1).max(300)
+  })
+  .strict();
+
+export type ConnectionRequestInput = z.infer<typeof connectionRequestSchema>;
+
 function staticValidation<T>(schema: z.ZodType<T>): StandardSchemaWithJSON<unknown, T> {
   const standard = schema["~standard"];
   return {
@@ -84,6 +96,12 @@ export type ToolHandler = (
   signal: AbortSignal
 ) => Promise<CallToolResult>;
 
+/** Answers one `request_connection` call whose input already passed its schema. */
+export type ConnectionRequestHandler = (
+  input: ConnectionRequestInput,
+  signal: AbortSignal
+) => Promise<CallToolResult>;
+
 export function toolResult(value: object): CallToolResult {
   return {
     content: [{ type: "text", text: JSON.stringify(value) }],
@@ -102,13 +120,20 @@ export function errorResult(error: unknown): CallToolResult {
 }
 
 /**
- * The one definition of the three tools (names, schemas and descriptions).
- * The owner runtime's endpoint, CLI `serve` and `blinddrop agent` all serve it,
- * so every description holds for each of them.
+ * The one definition of the tools (names, schemas and descriptions). The
+ * owner runtime's endpoint, CLI `serve` and `blinddrop agent` all serve the
+ * first three, so every description holds for each of them.
+ * `request_connection` is listed only with `requestConnection`, which the
+ * owner runtime's endpoint and `blinddrop agent` pass; CLI `serve` has no
+ * owner page to show it in.
  */
-export function createToolServer(handler: ToolHandler, instructions?: string): McpServer {
+export function createToolServer(
+  handler: ToolHandler,
+  instructions?: string,
+  requestConnection?: ConnectionRequestHandler
+): McpServer {
   const server = new McpServer(
-    { name: "blinddrop", version: "0.6.2" },
+    { name: "blinddrop", version: "0.7.0" },
     { capabilities: { tools: {} }, ...(instructions === undefined ? {} : { instructions }) }
   );
 
@@ -141,6 +166,18 @@ export function createToolServer(handler: ToolHandler, instructions?: string): M
     },
     (input, context) => handler("invoke_modal_function", input, context.mcpReq.signal)
   );
+
+  if (requestConnection !== undefined) {
+    server.registerTool(
+      "request_connection",
+      {
+        title: "Ask the owner to add a connection",
+        description: "Ask the owner to add a connection for a service list_connections does not show. Give the service's template id (`custom` when none fits) and, in `reason`, what the task needs it for; you never supply an address or credential. BlindDrop asks the owner to add it, with the new-connection form for that template, and returns at once without reporting whether the owner does. Continue other work and call list_connections later; do not call request_connection again for this service unless the owner asks.",
+        inputSchema: staticValidation(connectionRequestSchema)
+      },
+      (input, context) => requestConnection(input, context.mcpReq.signal)
+    );
+  }
   return server;
 }
 

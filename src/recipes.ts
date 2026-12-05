@@ -77,6 +77,10 @@ export interface Recipe {
   consent?: RecipeConsent;
   /** Modal recipes only: the default environment shown in the sheet. */
   modal?: { environment: string };
+  /** URL of the provider page where the owner creates the credential. */
+  keyUrl?: string;
+  /** Standard environment-variable names per credential bundle field id, most common first. */
+  env?: Record<string, string[]>;
   usage: RecipeUsage;
 }
 
@@ -122,6 +126,14 @@ const AWS_SLOTS = {
   accessKeyIdSecret: "aws_access_key_id",
   secretAccessKeySecret: "aws_secret_access_key",
   sessionTokenSecret: "aws_session_token",
+};
+
+const AWS_KEY_URL = "https://console.aws.amazon.com/iam/home#/security_credentials";
+
+const AWS_ENV: Record<string, string[]> = {
+  aws_access_key_id: ["AWS_ACCESS_KEY_ID"],
+  aws_secret_access_key: ["AWS_SECRET_ACCESS_KEY"],
+  aws_session_token: ["AWS_SESSION_TOKEN"],
 };
 
 // The generic AWS access-key archetype fields, shared by the AWS, KMS and SES recipes.
@@ -181,6 +193,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: ["name"],
     slots: { secret: "token" },
     bundle: { type: "fly", fields: [required("token", "Complete FlyV1 value", true)] },
+    keyUrl: "https://fly.io/dashboard",
+    env: { token: ["FLY_API_TOKEN", "FLY_ACCESS_TOKEN"] },
     usage: {
       summary: "Fly Machines API: apps, Machines and volumes.",
       example: { method: "GET", path: "/v1/apps", query: { org_slug: "<org-slug>" } },
@@ -204,6 +218,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: ["name"],
     slots: { secret: "api_key" },
     bundle: { type: "anthropic", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://platform.claude.com/keys/api-keys",
+    env: { api_key: ["ANTHROPIC_API_KEY"] },
     usage: {
       summary: "Claude API: models, messages, batches and files.",
       example: { method: "GET", path: "/v1/models", headers: { "anthropic-version": "2023-06-01" } },
@@ -228,6 +244,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: [],
     slots: { secret: "token" },
     bundle: { type: "github", fields: [required("token", "Personal access token", true)] },
+    keyUrl: "https://github.com/settings/tokens",
+    env: { token: ["GITHUB_TOKEN", "GH_TOKEN"] },
     usage: {
       summary: "GitHub REST API as the token's user.",
       example: githubUserExample(),
@@ -272,6 +290,7 @@ export const RECIPES: readonly Recipe[] = [
       registration: "Add http://127.0.0.1/oauth/callback to the OAuth app's callback URLs, keeping any callback URL another application uses. GitHub accepts any loopback port for it.",
       scopeHint: "Keep offline_access so GitHub returns a refresh token; if sign-in reports none, enable expiring user tokens for the OAuth app. Add only the scopes the task needs.",
     },
+    keyUrl: "https://github.com/settings/developers",
     usage: {
       summary: "GitHub REST API as the user who signed in.",
       example: githubUserExample(),
@@ -302,6 +321,8 @@ export const RECIPES: readonly Recipe[] = [
         metadata("backup_code", "Backup code", true),
       ],
     },
+    keyUrl: "https://dashboard.stripe.com/apikeys",
+    env: { secret_key: ["STRIPE_SECRET_KEY", "STRIPE_API_KEY"] },
     usage: {
       summary: "Stripe API with the configured secret or restricted key.",
       example: { method: "GET", path: "/v1/balance" },
@@ -326,6 +347,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: ["service"],
     slots: AWS_SLOTS,
     bundle: { type: "aws", fields: awsFields() },
+    keyUrl: AWS_KEY_URL,
+    env: AWS_ENV,
     usage: {
       summary: "AWS STS Query API, signed with SigV4.",
       example: {
@@ -355,6 +378,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: ["service"],
     slots: AWS_SLOTS,
     bundle: { type: "aws", fields: awsFields() },
+    keyUrl: AWS_KEY_URL,
+    env: AWS_ENV,
     usage: {
       summary: "AWS KMS JSON API, signed with SigV4.",
       example: {
@@ -385,6 +410,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: ["service"],
     slots: AWS_SLOTS,
     bundle: { type: "aws", fields: awsFields() },
+    keyUrl: AWS_KEY_URL,
+    env: AWS_ENV,
     usage: {
       summary: "Amazon SES v2 API, signed with SigV4.",
       example: { method: "GET", path: "/v2/email/account" },
@@ -432,6 +459,7 @@ export const RECIPES: readonly Recipe[] = [
       scopeHint: "Enter the exact scopes the target API needs; the Drive example needs a Drive scope such as https://www.googleapis.com/auth/drive.metadata.readonly.",
       scopeRequired: true,
     },
+    keyUrl: "https://console.cloud.google.com/apis/credentials",
     usage: {
       summary: "Google API requests with an OAuth access token.",
       example: { method: "GET", path: "/drive/v3/files", query: { pageSize: "10" } },
@@ -455,6 +483,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: [],
     slots: { secret: "api_key" },
     bundle: { type: "openai", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://platform.openai.com/api-keys",
+    env: { api_key: ["OPENAI_API_KEY"] },
     usage: {
       summary: "OpenAI API.",
       example: { method: "GET", path: "/v1/models" },
@@ -478,6 +508,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: ["name"],
     slots: { secret: "server_token" },
     bundle: { type: "postmark", fields: [required("server_token", "Server token", true)] },
+    keyUrl: "https://account.postmarkapp.com/servers",
+    env: { server_token: ["POSTMARK_SERVER_TOKEN"] },
     usage: {
       summary: "Postmark server API.",
       example: { method: "GET", path: "/stats/outbound", headers: { Accept: "application/json" } },
@@ -510,6 +542,8 @@ export const RECIPES: readonly Recipe[] = [
         required("password", "API key secret", true),
       ],
     },
+    keyUrl: "https://console.twilio.com/us1/account/keys-credentials/api-keys",
+    env: { username: ["TWILIO_API_KEY"], password: ["TWILIO_API_SECRET"] },
     usage: {
       summary: "Twilio REST API (2010-04-01).",
       example: { method: "GET", path: "/2010-04-01/Accounts/<AccountSid>/IncomingPhoneNumbers.json", query: { PageSize: "1" } },
@@ -556,6 +590,7 @@ export const RECIPES: readonly Recipe[] = [
       registration: "Dropbox requires an exact redirect URI: add http://127.0.0.1:<port>/oauth/callback to the app's Redirect URIs and choose the same fixed port here.",
       scopeHint: "Optional. Without a scope, Dropbox grants the permissions selected for the app; the example needs account_info.read.",
     },
+    keyUrl: "https://www.dropbox.com/developers/apps",
     usage: {
       summary: "Dropbox API v2 RPC endpoints.",
       example: { method: "POST", path: "/2/users/get_current_account" },
@@ -581,6 +616,7 @@ export const RECIPES: readonly Recipe[] = [
     fixed: ["service", "region"],
     slots: S3_KEY_SLOTS,
     bundle: { type: "r2", fields: s3KeyFields("Access key ID", "Secret access key") },
+    keyUrl: "https://dash.cloudflare.com/?to=/:account/r2/overview",
     usage: {
       summary: "Cloudflare R2 S3-compatible API.",
       example: s3ListExample(),
@@ -606,6 +642,11 @@ export const RECIPES: readonly Recipe[] = [
     fixed: ["service"],
     slots: S3_KEY_SLOTS,
     bundle: { type: "dospaces", fields: s3KeyFields("Access key", "Secret key") },
+    keyUrl: "https://cloud.digitalocean.com/spaces/access_keys",
+    env: {
+      aws_access_key_id: ["SPACES_KEY", "SPACES_ACCESS_KEY_ID"],
+      aws_secret_access_key: ["SPACES_SECRET", "SPACES_SECRET_ACCESS_KEY"],
+    },
     usage: {
       summary: "DigitalOcean Spaces S3-compatible API.",
       example: s3ListExample(),
@@ -625,6 +666,7 @@ export const RECIPES: readonly Recipe[] = [
     fixed: ["bindings"],
     slots: { "bindings.0": "bot_token" },
     bundle: { type: "telegram", fields: [required("bot_token", "Bot token", true)] },
+    keyUrl: "https://t.me/BotFather",
     usage: {
       summary: "Telegram Bot API methods.",
       example: { method: "GET", path: "/getMe" },
@@ -661,6 +703,8 @@ export const RECIPES: readonly Recipe[] = [
         metadata("name_prefix", "Name prefix", false),
       ],
     },
+    keyUrl: "https://secure.backblaze.com/app_keys.htm",
+    env: { key_id: ["B2_APPLICATION_KEY_ID"], application_key: ["B2_APPLICATION_KEY"] },
     usage: {
       summary: "Backblaze B2 S3-compatible API.",
       example: s3ListExample(),
@@ -698,6 +742,8 @@ export const RECIPES: readonly Recipe[] = [
           "Stored note. The connection's Origin and Region are operative; change them with Edit connection…"),
       ],
     },
+    keyUrl: "https://console.storage.dev/",
+    env: { aws_access_key_id: ["AWS_ACCESS_KEY_ID"], aws_secret_access_key: ["AWS_SECRET_ACCESS_KEY"] },
     usage: {
       summary: "Tigris S3-compatible API.",
       example: { method: "GET", path: "/", query: { "list-type": "2", "max-keys": "10" } },
@@ -722,6 +768,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: [],
     slots: { secret: "api_key" },
     bundle: { type: "together", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://api.together.ai/settings/api-keys",
+    env: { api_key: ["TOGETHER_API_KEY"] },
     usage: {
       summary: "Together AI API.",
       example: { method: "GET", path: "/v3/whoami" },
@@ -745,6 +793,7 @@ export const RECIPES: readonly Recipe[] = [
     fixed: [],
     slots: { secret: "api_key" },
     bundle: { type: "makora", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://generate.makora.com/tokens",
     usage: {
       summary: "Makora API under /api/v1/.",
       example: { method: "GET", path: "/api/v1/auth/me" },
@@ -776,6 +825,8 @@ export const RECIPES: readonly Recipe[] = [
       ],
     },
     modal: { environment: "main" },
+    keyUrl: "https://modal.com/settings/tokens",
+    env: { token_id: ["MODAL_TOKEN_ID"], token_secret: ["MODAL_TOKEN_SECRET"] },
     usage: {
       summary: "Invoke the owner-selected Modal Function.",
       example: { args: [], kwargs: {} },
@@ -808,6 +859,8 @@ export const RECIPES: readonly Recipe[] = [
         metadata("key_prefix", "Key prefix", false),
       ],
     },
+    keyUrl: "https://console.agentmail.to",
+    env: { api_key: ["AGENTMAIL_API_KEY"] },
     usage: {
       summary: "AgentMail API under /v0/.",
       example: { method: "GET", path: "/v0/auth/me" },
@@ -831,6 +884,8 @@ export const RECIPES: readonly Recipe[] = [
     fixed: [],
     slots: { secret: "api_key" },
     bundle: { type: "vast", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://cloud.vast.ai/manage-keys/",
+    env: { api_key: ["VAST_API_KEY"] },
     usage: {
       summary: "Vast.ai API under /api/v0/.",
       example: { method: "GET", path: "/api/v0/users/current" },
@@ -860,6 +915,8 @@ export const RECIPES: readonly Recipe[] = [
         metadata("recovery_code", "Recovery code", true),
       ],
     },
+    keyUrl: "https://cloud.lambda.com/api-keys",
+    env: { api_key: ["LAMBDA_API_KEY"] },
     usage: {
       summary: "Lambda Cloud API under /api/v1/.",
       example: { method: "GET", path: "/api/v1/account" },
@@ -868,6 +925,577 @@ export const RECIPES: readonly Recipe[] = [
         "Returns the account's id and name.",
         "Instance listings (/api/v1/instances) include each running instance's JupyterLab login token (jupyter_token); request them only when the task needs them.",
         "Launching instances is billed; never launch one as a credential check, and confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://developers.cloudflare.com/fundamentals/api/get-started/create-token/ and https://developers.cloudflare.com/api/resources/user/subresources/tokens/methods/verify/
+  {
+    id: "cloudflare",
+    name: "Cloudflare API",
+    group: "more",
+    needs: "API token",
+    guide: "Paste a Cloudflare user API token, created under My Profile > API Tokens; Test checks user tokens only, not account API tokens. For R2 object storage S3 keys, choose Cloudflare R2 instead.",
+    origin: "https://api.cloudflare.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_token" },
+    bundle: { type: "cloudflare", fields: [required("api_token", "API token", true)] },
+    keyUrl: "https://dash.cloudflare.com/profile/api-tokens",
+    env: { api_token: ["CLOUDFLARE_API_TOKEN"] },
+    usage: {
+      summary: "Cloudflare REST API v4 under /client/v4/.",
+      example: { method: "GET", path: "/client/v4/user/tokens/verify" },
+      schematic: false,
+      notes: [
+        "Verifies a User API token. Account API tokens are verified at /client/v4/accounts/<account_id>/tokens/verify instead.",
+        "Changing DNS records, Workers, firewall rules or zones affects live traffic; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://docs.slack.dev/authentication/ and https://docs.slack.dev/reference/methods/auth.test
+  {
+    id: "slack",
+    name: "Slack",
+    group: "more",
+    needs: "Bot or user token",
+    guide: "Paste a Slack bot (xoxb-) or user (xoxp-) OAuth token from your Slack app's OAuth & Permissions page.",
+    origin: "https://slack.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "token" },
+    bundle: { type: "slack", fields: [required("token", "Bot or user token", true)] },
+    keyUrl: "https://api.slack.com/apps",
+    env: { token: ["SLACK_BOT_TOKEN", "SLACK_TOKEN"] },
+    usage: {
+      summary: "Slack Web API methods under /api/.",
+      example: { method: "POST", path: "/api/auth.test" },
+      // Slack Web API returns HTTP 200 with {"ok":false,"error":"invalid_auth"} on bad tokens, so an HTTP status Test would falsely show Accepted.
+      schematic: true,
+      notes: [
+        "Slack returns HTTP 200 even on errors; always check the JSON ok field (and error when ok is false).",
+        "JSON request bodies require Content-Type: application/json; charset=utf-8.",
+        "chat.postMessage and similar methods post to real channels and users; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://developers.notion.com/reference/authentication, https://developers.notion.com/reference/versioning and https://developers.notion.com/reference/get-self
+  {
+    id: "notion",
+    name: "Notion",
+    group: "more",
+    needs: "Integration secret",
+    guide: "Paste a Notion internal integration secret (ntn_ or secret_). Share target pages or databases with the integration in Notion.",
+    origin: "https://api.notion.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "token" },
+    bundle: { type: "notion", fields: [required("token", "Integration secret", true)] },
+    keyUrl: "https://www.notion.so/profile/integrations",
+    env: { token: ["NOTION_TOKEN", "NOTION_API_KEY"] },
+    usage: {
+      summary: "Notion API under /v1/.",
+      example: { method: "GET", path: "/v1/users/me", headers: { "Notion-Version": "2026-12-01" } },
+      schematic: false,
+      notes: [
+        "Send Notion-Version on every request; JSON bodies also need Content-Type: application/json.",
+        "An integration can access only pages and data sources explicitly shared with it.",
+        "Creating, updating or trashing pages and blocks changes the workspace; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://docs.gitlab.com/api/rest/authentication/ and https://docs.gitlab.com/api/users/#get-the-currently-authorized-user
+  {
+    id: "gitlab",
+    name: "GitLab",
+    group: "more",
+    needs: "Access token",
+    guide: "Paste a GitLab.com personal, project or group access token. It is sent in the PRIVATE-TOKEN header.",
+    origin: "https://gitlab.com",
+    auth: { type: "header", name: "PRIVATE-TOKEN" },
+    fixed: ["name"],
+    slots: { secret: "token" },
+    bundle: { type: "gitlab", fields: [required("token", "Access token", true)] },
+    keyUrl: "https://gitlab.com/-/user_settings/personal_access_tokens",
+    env: { token: ["GITLAB_TOKEN"] },
+    usage: {
+      summary: "GitLab.com REST API v4 under /api/v4/.",
+      example: { method: "GET", path: "/api/v4/user" },
+      schematic: false,
+      notes: [
+        "GET /api/v4/user needs the read_user, read_api or api scope.",
+        "For a self-managed GitLab server, edit Origin to your instance's HTTPS origin.",
+        "Pushing code, merging requests, triggering pipelines or deleting resources changes live projects; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://vercel.com/docs/rest-api/reference/welcome and https://vercel.com/docs/rest-api/reference/endpoints/user/get-the-user
+  // Token scopes and VERCEL_ACCESS_TOKEN: https://vercel.com/docs/accounts/create-a-token
+  {
+    id: "vercel",
+    name: "Vercel",
+    group: "more",
+    needs: "Access token",
+    guide: "Paste a Vercel access token from Account Settings > Tokens. Test reads your user profile, which a project-scoped token cannot do; that token still works for calls to its own project.",
+    origin: "https://api.vercel.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "token" },
+    bundle: { type: "vercel", fields: [required("token", "Access token", true)] },
+    keyUrl: "https://vercel.com/account/settings/tokens",
+    env: { token: ["VERCEL_TOKEN", "VERCEL_ACCESS_TOKEN"] },
+    usage: {
+      summary: "Vercel REST API.",
+      example: { method: "GET", path: "/v2/user" },
+      schematic: false,
+      notes: [
+        "Team-scoped endpoints accept a teamId or slug query parameter.",
+        "Creating deployments, changing domains or editing environment variables affects live sites; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://ai.google.dev/gemini-api/docs/api-key and https://ai.google.dev/api/models#method:-models.list
+  {
+    id: "gemini",
+    name: "Google Gemini",
+    group: "more",
+    needs: "API key",
+    guide: "Paste a Gemini API key from Google AI Studio. It is sent in the x-goog-api-key header.",
+    origin: "https://generativelanguage.googleapis.com",
+    auth: { type: "header", name: "x-goog-api-key" },
+    fixed: ["name"],
+    slots: { secret: "api_key" },
+    bundle: { type: "gemini", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://aistudio.google.com/apikey",
+    env: { api_key: ["GEMINI_API_KEY", "GOOGLE_API_KEY"] },
+    usage: {
+      summary: "Google Gemini Developer API under /v1beta/ and /v1/.",
+      example: { method: "GET", path: "/v1beta/models" },
+      schematic: false,
+      notes: [
+        "BlindDrop sends x-goog-api-key; do not pass a key query parameter.",
+        "Generation and embedding requests (such as POST /v1beta/models/<model>:generateContent) can be billed per token.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://docs.mistral.ai/api/endpoint/models
+  {
+    id: "mistral",
+    name: "Mistral",
+    group: "more",
+    needs: "API key",
+    guide: "Paste a Mistral API key from Mistral Studio.",
+    origin: "https://api.mistral.ai",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "mistral", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://console.mistral.ai/api-keys",
+    env: { api_key: ["MISTRAL_API_KEY"] },
+    usage: {
+      summary: "Mistral API under /v1/.",
+      example: { method: "GET", path: "/v1/models" },
+      schematic: false,
+      notes: [
+        "Model requests (such as POST /v1/chat/completions) are billed per token.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://docs.x.ai/docs/api-reference#list-models
+  {
+    id: "xai",
+    name: "xAI",
+    group: "more",
+    needs: "API key",
+    guide: "Paste an xAI API key from the xAI Console.",
+    origin: "https://api.x.ai",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "xai", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://console.x.ai",
+    env: { api_key: ["XAI_API_KEY"] },
+    usage: {
+      summary: "xAI API under /v1/.",
+      example: { method: "GET", path: "/v1/models" },
+      schematic: false,
+      notes: [
+        "Model requests (such as POST /v1/responses and POST /v1/chat/completions) are billed per token.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://console.groq.com/docs/api-reference#models-list
+  {
+    id: "groq",
+    name: "Groq",
+    group: "more",
+    needs: "API key",
+    guide: "Paste a Groq API key from the Groq Console.",
+    origin: "https://api.groq.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "groq", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://console.groq.com/keys",
+    env: { api_key: ["GROQ_API_KEY"] },
+    usage: {
+      summary: "Groq OpenAI-compatible API under /openai/v1/.",
+      example: { method: "GET", path: "/openai/v1/models" },
+      schematic: false,
+      notes: [
+        "Inference endpoints live under /openai/v1/ (for example POST /openai/v1/chat/completions) and can be billed per token.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key
+  {
+    id: "openrouter",
+    name: "OpenRouter",
+    group: "more",
+    needs: "API key",
+    guide: "Paste an OpenRouter API key.",
+    origin: "https://openrouter.ai",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "openrouter", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://openrouter.ai/settings/keys",
+    env: { api_key: ["OPENROUTER_API_KEY"] },
+    usage: {
+      summary: "OpenRouter API under /api/v1/.",
+      example: { method: "GET", path: "/api/v1/key" },
+      schematic: false,
+      notes: [
+        "Returns the current key's label, credit limit and usage.",
+        "Model requests (POST /api/v1/chat/completions) are billed per token. HTTP-Referer and X-OpenRouter-Title headers are optional.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://api-docs.deepseek.com/api/get-user-balance
+  {
+    id: "deepseek",
+    name: "DeepSeek",
+    group: "more",
+    needs: "API key",
+    guide: "Paste a DeepSeek API key from the DeepSeek Platform.",
+    origin: "https://api.deepseek.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "deepseek", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://platform.deepseek.com/api_keys",
+    env: { api_key: ["DEEPSEEK_API_KEY"] },
+    usage: {
+      summary: "DeepSeek API.",
+      example: { method: "GET", path: "/user/balance" },
+      schematic: false,
+      notes: [
+        "Returns the account's available balance; model listings are at GET /models.",
+        "Chat completion requests (POST /chat/completions) are billed per token.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://docs.fireworks.ai/api-reference/list-accounts and https://docs.fireworks.ai/api-reference/introduction
+  {
+    id: "fireworks",
+    name: "Fireworks AI",
+    group: "more",
+    needs: "API key",
+    guide: "Paste a Fireworks AI API key.",
+    origin: "https://api.fireworks.ai",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "fireworks", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://app.fireworks.ai/settings/users/api-keys",
+    env: { api_key: ["FIREWORKS_API_KEY"] },
+    usage: {
+      summary: "Fireworks AI API (/v1/ management and /inference/v1/ inference).",
+      example: { method: "GET", path: "/v1/accounts" },
+      schematic: false,
+      notes: [
+        "Lists the accounts accessible to this API key.",
+        "OpenAI-compatible inference endpoints live under /inference/v1/ (for example POST /inference/v1/chat/completions) and are billed per token.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://docs.cohere.com/v2/reference/list-models
+  {
+    id: "cohere",
+    name: "Cohere",
+    group: "more",
+    needs: "API key",
+    guide: "Paste a Cohere API key from the Cohere Dashboard.",
+    origin: "https://api.cohere.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "cohere", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://dashboard.cohere.com/api-keys",
+    env: { api_key: ["CO_API_KEY", "COHERE_API_KEY"] },
+    usage: {
+      summary: "Cohere API under /v2/ and /v1/.",
+      example: { method: "GET", path: "/v1/models" },
+      schematic: false,
+      notes: [
+        "Chat, embed and rerank requests (such as POST /v2/chat) are billed per token or search unit.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://docs.perplexity.ai/api-reference/
+  {
+    id: "perplexity",
+    name: "Perplexity",
+    group: "more",
+    needs: "API key",
+    guide: "Paste a Perplexity API key from the Perplexity Console.",
+    origin: "https://api.perplexity.ai",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "perplexity", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://console.perplexity.ai",
+    env: { api_key: ["PERPLEXITY_API_KEY"] },
+    usage: {
+      summary: "Perplexity API.",
+      example: { method: "GET", path: "/v1/models" },
+      schematic: false,
+      notes: [
+        "Chat, responses and search requests (such as POST /chat/completions and POST /v1/responses) are billed per request and token.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://resend.com/docs/api-reference/introduction and https://resend.com/docs/api-reference/domains/list-domains
+  {
+    id: "resend",
+    name: "Resend",
+    group: "more",
+    needs: "API key",
+    guide: "Paste a Resend API key (re_).",
+    origin: "https://api.resend.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "resend", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://resend.com/api-keys",
+    env: { api_key: ["RESEND_API_KEY"] },
+    usage: {
+      summary: "Resend email API.",
+      example: { method: "GET", path: "/domains", headers: { "User-Agent": "blinddrop-agent" } },
+      schematic: false,
+      notes: [
+        "Send a User-Agent header on every request; Resend documents it as required for direct HTTP calls.",
+        "A sending_access key cannot read /domains (it can only call POST /emails); a full_access key lists domains.",
+        "Sending email (POST /emails) delivers real messages; confirm recipients and content with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://www.twilio.com/docs/sendgrid/api-reference/how-to-use-the-sendgrid-v3-api/authentication and /api-key-permissions/retrieve-a-list-of-scopes-for-which-this-user-has-access
+  {
+    id: "sendgrid",
+    name: "SendGrid",
+    group: "more",
+    needs: "API key",
+    guide: "Paste a SendGrid API key. For EU regional subusers, change Origin to https://api.eu.sendgrid.com.",
+    origin: "https://api.sendgrid.com",
+    originSuffix: ".sendgrid.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "api_key" },
+    bundle: { type: "sendgrid", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://app.sendgrid.com/settings/api_keys",
+    env: { api_key: ["SENDGRID_API_KEY"] },
+    usage: {
+      summary: "Twilio SendGrid Web API v3 under /v3/.",
+      example: { method: "GET", path: "/v3/scopes" },
+      schematic: false,
+      notes: [
+        "Returns the permission scopes granted to this API key.",
+        "Sending email (POST /v3/mail/send) delivers real mail; confirm sender, recipients and content with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://linear.app/developers/graphql
+  {
+    id: "linear",
+    name: "Linear",
+    group: "more",
+    needs: "Personal API key",
+    guide: "Paste a Linear personal API key. It is sent directly in the Authorization header without a Bearer prefix.",
+    origin: "https://api.linear.app",
+    auth: { type: "header", name: "Authorization" },
+    fixed: ["name"],
+    slots: { secret: "api_key" },
+    bundle: { type: "linear", fields: [required("api_key", "Personal API key", true)] },
+    keyUrl: "https://linear.app/settings/account/security",
+    env: { api_key: ["LINEAR_API_KEY"] },
+    usage: {
+      summary: "Linear GraphQL API at /graphql.",
+      example: {
+        method: "POST",
+        path: "/graphql",
+        headers: { "Content-Type": "application/json" },
+        body: "{\"query\":\"{ viewer { id } }\"}",
+      },
+      schematic: false,
+      notes: [
+        "All GraphQL queries and mutations go to POST /graphql with Content-Type: application/json.",
+        "Mutations create, update or delete issues, projects and comments in the workspace; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://discord.com/developers/docs/reference#authentication and https://discord.com/developers/docs/resources/user#get-current-user
+  {
+    id: "discord",
+    name: "Discord (bot)",
+    group: "more",
+    needs: "Bot token",
+    guide: "Paste only the bot token from the Discord Developer Portal (Bot tab). BlindDrop adds the required Bot prefix in the Authorization header.",
+    origin: "https://discord.com",
+    auth: { type: "bindings", bindings: [{ in: "header", name: "Authorization", prefix: "Bot " }] },
+    fixed: ["bindings"],
+    slots: { "bindings.0": "bot_token" },
+    bundle: { type: "discord", fields: [required("bot_token", "Bot token", true)] },
+    keyUrl: "https://discord.com/developers/applications",
+    env: { bot_token: ["DISCORD_TOKEN"] },
+    usage: {
+      summary: "Discord HTTP API v10 under /api/v10/.",
+      example: {
+        method: "GET",
+        path: "/api/v10/users/@me",
+        headers: { "User-Agent": "DiscordBot (https://github.com/IluvatarLabs/blinddrop, 1.0)" },
+      },
+      schematic: false,
+      notes: [
+        "Discord requires a User-Agent header in the format DiscordBot (<url>, <version>) on every request.",
+        "Posting messages or modifying channels and roles acts in real servers; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://docs.sentry.io/api/auth/ and https://docs.sentry.io/api/organizations/list-your-organizations/
+  // Token kinds: https://docs.sentry.io/account/auth-tokens/ (organization tokens get org:ci only:
+  // getsentry/sentry src/sentry/models/orgauthtoken.py)
+  {
+    id: "sentry",
+    name: "Sentry",
+    group: "more",
+    needs: "Auth token",
+    guide: "Paste a Sentry personal token, created under Account Settings > Developer Settings > Personal Tokens with the org:read scope; Test cannot confirm an organization token, such as the one the Sentry wizard creates. Defaults to https://sentry.io; for regional organization data (issues, events, projects) or self-hosted Sentry, edit Origin to your region host (https://us.sentry.io or https://de.sentry.io) or server origin.",
+    origin: "https://sentry.io",
+    originSuffix: ".sentry.io",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "auth_token" },
+    bundle: { type: "sentry", fields: [required("auth_token", "Auth token", true)] },
+    keyUrl: "https://sentry.io/settings/account/api/auth-tokens/",
+    env: { auth_token: ["SENTRY_AUTH_TOKEN"] },
+    usage: {
+      summary: "Sentry Web API under /api/0/.",
+      example: { method: "GET", path: "/api/0/organizations/" },
+      schematic: false,
+      notes: [
+        "GET /api/0/organizations/ needs org:read, org:write or org:admin scope.",
+        "Sentry stores organization, project and issue data on regional hosts (https://us.sentry.io or https://de.sentry.io); use your organization's region host for issue and event endpoints.",
+        "Updating issues, releases or alerts modifies live Sentry projects; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://developer.pagerduty.com/docs/authentication and https://developer.pagerduty.com/api-reference/4279207316434-list-abilities
+  {
+    id: "pagerduty",
+    name: "PagerDuty",
+    group: "more",
+    needs: "REST API key",
+    guide: "Paste only the PagerDuty REST API key (General Access or User Token); BlindDrop adds Token token= in Authorization. For the EU service region, change Origin to https://api.eu.pagerduty.com.",
+    origin: "https://api.pagerduty.com",
+    originSuffix: ".pagerduty.com",
+    auth: { type: "bindings", bindings: [{ in: "header", name: "Authorization", prefix: "Token token=" }] },
+    fixed: ["bindings"],
+    slots: { "bindings.0": "api_key" },
+    bundle: { type: "pagerduty", fields: [required("api_key", "API key", true)] },
+    keyUrl: "https://app.pagerduty.com/",
+    env: { api_key: ["PAGERDUTY_TOKEN"] },
+    usage: {
+      summary: "PagerDuty REST API v2.",
+      example: {
+        method: "GET",
+        path: "/abilities",
+        headers: { Accept: "application/vnd.pagerduty+json;version=2" },
+      },
+      schematic: false,
+      notes: [
+        "Send Accept: application/vnd.pagerduty+json;version=2 on every request; JSON bodies also need Content-Type: application/json.",
+        "General Access keys work with /abilities; /users/me works only with User Token keys. Write endpoints also require a From header with a valid PagerDuty user email.",
+        "Creating, acknowledging or resolving incidents pages real responders; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://huggingface.co/docs/hub/security-tokens and https://huggingface.co/docs/hub/api
+  {
+    id: "huggingface",
+    name: "Hugging Face",
+    group: "more",
+    needs: "Access token",
+    guide: "Paste a Hugging Face user access token (hf_). This connects to the Hugging Face Hub API (https://huggingface.co).",
+    origin: "https://huggingface.co",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "token" },
+    bundle: { type: "huggingface", fields: [required("token", "Access token", true)] },
+    keyUrl: "https://huggingface.co/settings/tokens",
+    env: { token: ["HF_TOKEN"] },
+    usage: {
+      summary: "Hugging Face Hub API under /api/.",
+      example: { method: "GET", path: "/api/whoami-v2" },
+      schematic: false,
+      notes: [
+        "Returns the token's account and permissions.",
+        "Hugging Face Inference Providers use https://router.huggingface.co (OpenAI-compatible under /v1/) and need a separate connection.",
+        "Creating, editing or deleting repositories changes the owner's Hub content; confirm with the owner first.",
+        AUTH_NOTE,
+      ],
+    },
+  },
+  // https://docs.digitalocean.com/reference/api/api-reference/#operation/account_get
+  {
+    id: "digitalocean",
+    name: "DigitalOcean API",
+    group: "more",
+    needs: "Personal access token",
+    guide: "Paste a DigitalOcean personal access token. For Spaces object storage, choose DigitalOcean Spaces instead.",
+    origin: "https://api.digitalocean.com",
+    auth: { type: "bearer" },
+    fixed: [],
+    slots: { secret: "token" },
+    bundle: { type: "digitalocean", fields: [required("token", "Personal access token", true)] },
+    keyUrl: "https://cloud.digitalocean.com/account/api/tokens",
+    env: { token: ["DIGITALOCEAN_ACCESS_TOKEN", "DIGITALOCEAN_TOKEN"] },
+    usage: {
+      summary: "DigitalOcean REST API v2 under /v2/.",
+      example: { method: "GET", path: "/v2/account" },
+      schematic: false,
+      notes: [
+        "Creating, resizing or destroying Droplets, databases, apps or DNS records changes live infrastructure and can be billed; confirm with the owner first.",
         AUTH_NOTE,
       ],
     },
@@ -897,6 +1525,7 @@ export const RECIPES: readonly Recipe[] = [
         required("proxy_token_secret", "Proxy token secret", true),
       ],
     },
+    keyUrl: "https://modal.com/settings/proxy-auth-tokens",
     usage: {
       summary: "Requests to the owner's Modal web endpoint with proxy auth.",
       example: { method: "GET", path: "/" },

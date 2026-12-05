@@ -6,6 +6,7 @@ const messages = {
   UNLOCK_FAILED: "Cannot unlock the vault: wrong passphrase or damaged archive.",
   SECRET_NOT_FOUND: "The secret is unavailable.",
   SECRET_INVALID: "The connection's stored credential cannot be sent in a request. The owner must re-enter it in BlindDrop.",
+  SIGN_IN_REFUSED: "The provider refused this connection's sign-in, so the request was not sent. The owner must sign in again or update the connection in BlindDrop.",
   CONNECTION_NOT_FOUND: "The connection is unavailable.",
   ACCESS_DENIED: "This session is not authorized for that operation.",
   UNSUPPORTED_OPERATION: "This connection does not support that tool. Call list_connections for its usage.",

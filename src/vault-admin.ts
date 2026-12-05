@@ -4,6 +4,7 @@
 
 import { connectionContext, migrateConnections, writeConnections, type ConnectionContext } from "./connection-store.js";
 import { BlindDropError } from "./errors.js";
+import type { Recipe } from "./recipes.js";
 import {
   connectionSecretRefs,
   DEFAULT_FIELD_ID,
@@ -413,6 +414,370 @@ export function importEnvSecrets(
   const vault = loadVault(vaultPath, passphrase);
   applyEnvSecrets(vault, secrets);
   saveVault(vaultPath, vault, passphrase);
+}
+
+/** Recipe shape extended with optional key-creation URL and standard `.env` variable names. */
+export type EnvRecipe = Recipe & {
+  keyUrl?: string;
+  env?: Record<string, readonly string[]>;
+};
+
+export interface MatchedEnvConnection {
+  recipe: string;
+  name: string;
+  service: string;
+  origin: string;
+  /** Bundle field id -> matched `.env` variable name (most common alias first). */
+  fields: Record<string, string>;
+  /** Matched `.env` variable names consumed by this connection, in bundle field order. */
+  variables: string[];
+}
+
+export interface ImportEnvConnectionInput {
+  recipe: string;
+  name: string;
+  values: Record<string, string>;
+}
+
+/**
+ * Whether a bundled recipe needs nothing from the owner except its credentials
+ * and can therefore be offered as a ready connection during `.env` import:
+ * visible, non-custom, fixed default HTTPS origin without template placeholders,
+ * no OAuth consent, no Modal target, no client TLS, a self-contained
+ * auth config, and `env` variable names for every required credential field.
+ */
+export function envEligibleRecipe(recipe: EnvRecipe): boolean {
+  if (recipe.hidden === true || recipe.group === "custom") return false;
+  if (recipe.consent !== undefined || recipe.modal !== undefined) return false;
+  if (recipe.originTemplate !== undefined) return false;
+  if (typeof recipe.origin !== "string" || recipe.origin.length === 0 || /[{}<>]/.test(recipe.origin)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(recipe.origin);
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username !== "" ||
+      parsed.password !== "" ||
+      parsed.pathname !== "/" ||
+      parsed.search !== "" ||
+      parsed.hash !== "" ||
+      parsed.origin === "null"
+    ) {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+
+  const envMap = recipe.env;
+  if (envMap === undefined || typeof envMap !== "object" || Array.isArray(envMap)) return false;
+
+  const fields = recipe.bundle?.fields;
+  if (!Array.isArray(fields)) return false;
+  const fieldIds = new Set(fields.map(field => field.id));
+
+  const slots = recipe.slots;
+  if (slots === undefined || typeof slots !== "object" || Array.isArray(slots)) return false;
+  for (const [slotKey, fieldId] of Object.entries(slots)) {
+    if (slotKey.startsWith("tls.") || !fieldIds.has(fieldId)) return false;
+  }
+
+  const required = fields.filter(field => field.role === "credential" && !field.optional);
+  if (required.length === 0) return false;
+  const requiredIds = new Set(required.map(field => field.id));
+  for (const field of required) {
+    const aliases = Object.hasOwn(envMap, field.id) ? envMap[field.id] : undefined;
+    if (!Array.isArray(aliases) || !aliases.some(alias => typeof alias === "string" && alias.length > 0)) {
+      return false;
+    }
+  }
+
+  const auth = recipe.auth;
+  if (auth === undefined || typeof auth.type !== "string") return false;
+  switch (auth.type) {
+    case "bearer":
+      return typeof slots.secret === "string" && requiredIds.has(slots.secret);
+    case "header":
+    case "query":
+      return typeof auth.name === "string" && auth.name.length > 0 &&
+        typeof slots.secret === "string" && requiredIds.has(slots.secret);
+    case "basic":
+      return (typeof slots.usernameSecret === "string" && requiredIds.has(slots.usernameSecret)) ||
+        (typeof slots.passwordSecret === "string" && requiredIds.has(slots.passwordSecret));
+    case "bindings": {
+      if (!Array.isArray(auth.bindings) || auth.bindings.length === 0) return false;
+      return auth.bindings.every((binding: unknown, index: number) => {
+        if (binding === null || typeof binding !== "object") return false;
+        const item = binding as Record<string, unknown>;
+        const slotField = slots[`bindings.${index}`];
+        if (typeof slotField !== "string" || !requiredIds.has(slotField)) return false;
+        if (item.in === "path") {
+          return typeof item.prefix === "string" && item.prefix.startsWith("/");
+        }
+        return (item.in === "header" || item.in === "query" || item.in === "json" || item.in === "form") &&
+          typeof item.name === "string" && item.name.length > 0;
+      });
+    }
+    case "aws-sigv4":
+      return typeof auth.region === "string" && auth.region.length > 0 &&
+        typeof auth.service === "string" && auth.service.length > 0 &&
+        typeof slots.accessKeyIdSecret === "string" && requiredIds.has(slots.accessKeyIdSecret) &&
+        typeof slots.secretAccessKeySecret === "string" && requiredIds.has(slots.secretAccessKeySecret);
+    default:
+      return false;
+  }
+}
+
+/**
+ * Matches parsed `.env` variable names (case-exact, never inspecting values)
+ * against eligible bundled recipes. For each field, aliases in `recipe.env[id]`
+ * are tried in order (most common first); each variable is claimed by at most
+ * one suggested connection. Partial matches stay unmatched as plain secrets.
+ */
+export function matchEnvRecipes(
+  parsed: Readonly<Record<string, string | undefined>>,
+  recipes: readonly EnvRecipe[],
+): MatchedEnvConnection[] {
+  const nonEmpty = new Map<string, string>();
+  for (const [key, value] of Object.entries(parsed)) {
+    if (typeof value === "string" && value.length > 0) nonEmpty.set(key, value);
+  }
+  if (nonEmpty.size === 0) return [];
+
+  const claimed = new Set<string>();
+  const matches: MatchedEnvConnection[] = [];
+
+  for (const recipe of recipes) {
+    if (!envEligibleRecipe(recipe)) continue;
+    const envMap = recipe.env!;
+    const required = recipe.bundle.fields.filter(field => field.role === "credential" && !field.optional);
+    const fieldVars: Record<string, string> = {};
+    const variables: string[] = [];
+    const localClaimed = new Set<string>();
+    let complete = true;
+
+    for (const field of required) {
+      const aliases = envMap[field.id];
+      const hit = Array.isArray(aliases)
+        ? aliases.find(name => typeof name === "string" && nonEmpty.has(name) && !claimed.has(name) && !localClaimed.has(name))
+        : undefined;
+      if (hit === undefined) {
+        complete = false;
+        break;
+      }
+      fieldVars[field.id] = hit;
+      variables.push(hit);
+      localClaimed.add(hit);
+    }
+    if (!complete) continue;
+
+    for (const field of recipe.bundle.fields) {
+      if (Object.hasOwn(fieldVars, field.id)) continue;
+      const aliases = Object.hasOwn(envMap, field.id) ? envMap[field.id] : undefined;
+      if (!Array.isArray(aliases)) continue;
+      const hit = aliases.find(name => typeof name === "string" && nonEmpty.has(name) && !claimed.has(name) && !localClaimed.has(name));
+      if (hit !== undefined) {
+        fieldVars[field.id] = hit;
+        variables.push(hit);
+        localClaimed.add(hit);
+      }
+    }
+
+    for (const variable of localClaimed) claimed.add(variable);
+    matches.push({
+      recipe: recipe.id,
+      name: recipe.id,
+      service: recipe.name,
+      origin: recipe.origin,
+      fields: fieldVars,
+      variables,
+    });
+  }
+
+  return matches;
+}
+
+function buildEnvConnection(
+  recipe: EnvRecipe,
+  vaultName: string,
+  secretName: string,
+  values: Record<string, string>,
+): { secret: TypedSecretInput; definition: Connection } {
+  const bundleFields = new Map(recipe.bundle.fields.map(field => [field.id, field]));
+  const fields: Record<string, FieldInput> = {};
+
+  for (const [fieldId, value] of Object.entries(values)) {
+    const spec = bundleFields.get(fieldId);
+    if (spec === undefined || typeof value !== "string" || value.length === 0) {
+      throw new BlindDropError("INVALID_INPUT");
+    }
+    fields[fieldId] = {
+      value,
+      label: spec.label,
+      masked: spec.masked,
+      multiline: spec.multiline,
+    };
+  }
+  for (const spec of recipe.bundle.fields) {
+    if (spec.role === "credential" && !spec.optional && !Object.hasOwn(fields, spec.id)) {
+      throw new BlindDropError("INVALID_INPUT");
+    }
+  }
+
+  const ref = (fieldId: string): string => `${vaultName}#${secretName}#${fieldId}`;
+  const slots = recipe.slots;
+  let auth: Authentication;
+  switch (recipe.auth.type) {
+    case "bearer":
+      auth = { type: "bearer", secret: ref(slots.secret) };
+      break;
+    case "header":
+      auth = { type: "header", name: String(recipe.auth.name), secret: ref(slots.secret) };
+      break;
+    case "query":
+      auth = { type: "query", name: String(recipe.auth.name), secret: ref(slots.secret) };
+      break;
+    case "basic":
+      auth = {
+        type: "basic",
+        ...(typeof slots.usernameSecret === "string" && Object.hasOwn(fields, slots.usernameSecret)
+          ? { usernameSecret: ref(slots.usernameSecret) }
+          : {}),
+        ...(typeof slots.passwordSecret === "string" && Object.hasOwn(fields, slots.passwordSecret)
+          ? { passwordSecret: ref(slots.passwordSecret) }
+          : {}),
+      };
+      break;
+    case "bindings": {
+      const rawBindings = recipe.auth.bindings as Record<string, unknown>[];
+      auth = {
+        type: "bindings",
+        bindings: rawBindings.map((item, index) => {
+          const fieldId = slots[`bindings.${index}`];
+          if (typeof fieldId !== "string" || !Object.hasOwn(fields, fieldId)) {
+            throw new BlindDropError("INVALID_INPUT");
+          }
+          const secret = ref(fieldId);
+          if (item.in === "path") {
+            return {
+              in: "path" as const,
+              prefix: String(item.prefix ?? ""),
+              secret,
+              ...(typeof item.suffix === "string" && item.suffix.length > 0 ? { suffix: item.suffix } : {}),
+            };
+          }
+          return {
+            in: item.in as "header" | "query" | "json" | "form",
+            name: String(item.name ?? ""),
+            secret,
+            ...(typeof item.prefix === "string" && item.prefix.length > 0 ? { prefix: item.prefix } : {}),
+            ...(typeof item.suffix === "string" && item.suffix.length > 0 ? { suffix: item.suffix } : {}),
+          };
+        }),
+      };
+      break;
+    }
+    case "aws-sigv4":
+      auth = {
+        type: "aws-sigv4",
+        accessKeyIdSecret: ref(slots.accessKeyIdSecret),
+        secretAccessKeySecret: ref(slots.secretAccessKeySecret),
+        ...(typeof slots.sessionTokenSecret === "string" && Object.hasOwn(fields, slots.sessionTokenSecret)
+          ? { sessionTokenSecret: ref(slots.sessionTokenSecret) }
+          : {}),
+        region: String(recipe.auth.region),
+        service: String(recipe.auth.service),
+      };
+      break;
+    default:
+      throw new BlindDropError("INVALID_INPUT");
+  }
+
+  const definition = validateConnection({
+    origin: recipe.origin,
+    auth,
+    allowPrivate: false,
+    enabled: true,
+    recipe: recipe.id,
+  });
+  return {
+    secret: { type: recipe.bundle.type, fields },
+    definition,
+  };
+}
+
+/**
+ * Validates, then writes, a `.env` import batch containing ready template
+ * connections (each with its shaped typed credential bundle) and optional
+ * plain `api-key` secrets. Refuses before any write if any connection or
+ * connection-secret name collides with existing records or duplicates within
+ * the batch, or if any value or recipe fails validation. It then saves the
+ * vault and, when the batch has connections, writes `connections.json`: two
+ * separate file replacements, so a failure in the second leaves the new
+ * secrets saved without their connections.
+ */
+export function importEnvBatch(
+  vaultPath: string,
+  passphrase: string,
+  vaultName: string,
+  secrets: Record<string, string>,
+  incomingConnections: readonly ImportEnvConnectionInput[],
+  recipes: readonly EnvRecipe[],
+  context: ConnectionContext = connectionContext(vaultPath),
+): void {
+  validateName(vaultName);
+  const plainEntries = Object.entries(secrets);
+  if (plainEntries.length + incomingConnections.length > MAX_SECRET_BATCH) {
+    throw new BlindDropError("INVALID_INPUT");
+  }
+
+  const { vault, connections } = migrateConnections(vaultPath, passphrase, context);
+  const batchConnNames = new Set<string>();
+  const batchSecretNames = new Set<string>();
+
+  for (const [name, value] of plainEntries) {
+    validateName(name);
+    if (typeof value !== "string" || value.length === 0) {
+      throw new BlindDropError("INVALID_INPUT");
+    }
+    batchSecretNames.add(name);
+  }
+
+  const localVaults = new Map([[vaultName, vault]]);
+  for (const entry of incomingConnections) {
+    validateName(entry.name);
+    if (batchConnNames.has(entry.name) || Object.hasOwn(connections, entry.name)) {
+      throw new BlindDropError("INVALID_INPUT");
+    }
+    if (batchSecretNames.has(entry.name) || Object.hasOwn(vault.secrets, entry.name)) {
+      throw new BlindDropError("INVALID_INPUT");
+    }
+    const recipe = recipes.find(item => item.id === entry.recipe);
+    if (recipe === undefined || !envEligibleRecipe(recipe)) {
+      throw new BlindDropError("INVALID_INPUT");
+    }
+    const built = buildEnvConnection(recipe, vaultName, entry.name, entry.values);
+    applyTypedSecret(vault, entry.name, built.secret);
+    const qualified = qualifyConnection(vault, vaultName, built.definition);
+    for (const ref of connectionSecretRefs(qualified, vaultName)) {
+      if (ref.vault === vaultName && resolveValue(localVaults, ref) === undefined) {
+        throw new BlindDropError("SECRET_NOT_FOUND");
+      }
+    }
+    connections[entry.name] = qualified;
+    batchConnNames.add(entry.name);
+    batchSecretNames.add(entry.name);
+  }
+
+  for (const [name, value] of plainEntries) {
+    vault.secrets[name] = tokenSecret(value);
+  }
+
+  saveVault(vaultPath, vault, passphrase);
+  if (incomingConnections.length > 0) {
+    writeConnections(context.path, connections);
+  }
 }
 
 /**

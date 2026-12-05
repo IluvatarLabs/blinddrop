@@ -1,11 +1,11 @@
 ---
 name: blinddrop
-description: Use an API key, token or other credential without ever seeing it. BlindDrop keeps the owner's credentials in a local encrypted vault and uses them for you. Use this skill when a task needs an API key, token, password, authenticated request or Modal Function call; when a request comes back 401 Unauthorized or 403 Forbidden; when you are about to read, search or copy a credential from a .env file, a .pem or .key file, an id_rsa file or any other credential store; or when the owner asks for a call to an API you hold no key for. It covers the three tools, list_connections, execute_http and invoke_modal_function, how to follow each connection's returned usage guidance, the `run --app` command for SDKs and command-line tools, what to do when a connection is locked or missing, and what never to do with a credential.
-license: PolyForm-Noncommercial-1.0.0
+description: Use an API key, token or other credential without ever seeing it. BlindDrop keeps the owner's credentials in a local encrypted vault and uses them for you. Use this skill when a task needs an API key, token, password, authenticated request or Modal Function call; when a request comes back 401 Unauthorized or 403 Forbidden; when you are about to read, search or copy a credential from a .env file, a .pem or .key file, an id_rsa file or any other credential store; or when the owner asks for a call to an API you hold no key for. It covers the four tools, list_connections, execute_http, invoke_modal_function and request_connection, how to follow each connection's returned usage guidance, the `run --app` command for SDKs and command-line tools, what to do when a connection is locked or missing, and what never to do with a credential.
+license: Apache-2.0
 compatibility: Requires BlindDrop's MCP server, `blinddrop agent`, which BlindDrop's agent integration installs, and an agent host that runs local stdio MCP servers.
 metadata:
   component: agent-credential-use
-  version: "0.6.2"
+  version: "0.7.0"
 ---
 
 # BlindDrop: use credentials you are not allowed to read
@@ -27,11 +27,12 @@ stored secret value, client or token IDs, the authenticated URL, or upstream
 cookies. A request to a connection the owner has not set up, or to any other
 origin, is refused. BlindDrop holds the key; you hold the ability to use it.
 
-## The three tools
+## The four tools
 
-The tools are named `list_connections`, `execute_http` and
-`invoke_modal_function`. Your host may list them under a longer namespaced
-name; use whatever name your tool list shows for these tools.
+The tools are named `list_connections`, `execute_http`,
+`invoke_modal_function` and `request_connection`. Your host may list them
+under a longer namespaced name; use whatever name your tool list shows for
+these tools.
 
 ### Start with `list_connections`
 
@@ -108,6 +109,26 @@ Arguments must match the Function's signature. Take them from the target's
 `usage`, the task, or the application's own code. If none of those establishes
 them, ask the owner. Never guess Modal arguments.
 
+### `request_connection`
+
+When the task needs a service that `list_connections` does not show, and the
+project has no credential setup of its own for it, call `request_connection`:
+
+```json
+{
+  "template": "stripe",
+  "reason": "List this month's customers for the billing report."
+}
+```
+
+`template` is the service's template id (the input schema lists them; `custom`
+when none fits); you never give an address, header or credential. `reason` (at
+most 300 characters) is shown to the owner. BlindDrop asks the owner to add
+it, with the new-connection form for that template, and returns at once; it
+does not tell you whether the owner does. Continue other work and call
+`list_connections` later. Do not call `request_connection` again for this
+service unless the owner asks.
+
 ### Errors and retries
 
 Errors carry a static `error.code` and `error.message`.
@@ -144,7 +165,7 @@ requests, run the command through BlindDrop. This works for HTTP connections,
 not Modal Function connections:
 
 ```sh
-blinddrop run --app CONNECTION -- COMMAND
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/blinddrop.sh" run --app CONNECTION -- COMMAND
 ```
 
 `run --app` uses the BlindDrop app and never asks for a passphrase. It sets `BLINDDROP_BASE_URL`, the connection's base URL on
@@ -172,11 +193,12 @@ later. Never ask the owner to unlock, and never ask for a passphrase.
 
 A connection that is not listed has not been added, or is turned off or
 missing a secret. If the project already authenticates another way, keep
-working that way (see the next section). Otherwise ask the owner to add it in
-BlindDrop: **New Connection**, the matching template (or **Custom**), the
-credential in the protected fields, then save. OAuth templates finish with
-**Save and connect**, which opens the provider's sign-in in the owner's
-browser. Then call `list_connections` again.
+working that way (see the next section). Otherwise call `request_connection`
+with the service's template: BlindDrop opens its new-connection form for the
+owner, who enters the credential in the protected fields and saves. OAuth
+templates finish with **Save and connect**, which opens the provider's
+sign-in in the owner's browser. Continue other work and call
+`list_connections` again later.
 
 ## When BlindDrop cannot be reached or has no connection
 
@@ -201,7 +223,8 @@ a credential value yourself.
 Ask the owner only for what only they can give:
 
 - task inputs, such as placeholder values and Modal arguments;
-- a credential or connection that has not been added;
+- a credential that has not been added (for a missing connection, call
+  `request_connection` rather than asking in the conversation);
 - an OAuth sign-in or re-sign-in in the BlindDrop app;
 - a decision after an unknown outcome.
 

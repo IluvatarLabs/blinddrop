@@ -410,7 +410,9 @@ export class Broker {
         fsConstants.O_APPEND | fsConstants.O_CREAT | fsConstants.O_WRONLY,
         0o600,
       );
-      fchmodSync(descriptor, 0o600);
+      if (process.platform !== "win32") {
+        fchmodSync(descriptor, 0o600);
+      }
       this.logFd = descriptor;
     } catch (error) {
       if (descriptor !== undefined) {

@@ -216,7 +216,7 @@ test('owner-fixed OAuth scope, audience, and resource reach both grant types and
     const before = resourceDispatches;
     const denied = await active.execute({ connection: name, path: '/account' });
     assert.equal(denied.isError, true, JSON.stringify(denied));
-    assert.equal(denied.structuredContent.error?.code, 'UPSTREAM_ERROR');
+    assert.equal(denied.structuredContent.error?.code, 'SIGN_IN_REFUSED');
     assert.equal(resourceDispatches, before, `${name} dispatched a resource request`);
   }
 

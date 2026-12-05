@@ -306,6 +306,7 @@ body.desktop { background: var(--bg); height: 100vh; min-height: 100vh; display:
 .pref-row .opt .desc { font-size: 11px; color: var(--muted); }
 .pref-row .opt .grow { flex: 1; }
 .pref-sep { height: 1px; background: var(--border); margin: 10px 0; }
+.mcp-settings { margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pref-note { font-size: 11px; color: var(--muted); line-height: 1.5; }
 .pref-inline { display: flex; gap: 8px; align-items: center; }
 .pref-inline .select, .pref-inline .input { width: auto; min-width: 140px; }
@@ -326,7 +327,7 @@ body.desktop { background: var(--bg); height: 100vh; min-height: 100vh; display:
 .unlock-form .input-wrap .input { padding-right: 36px; }
 .unlock-form .input-wrap .input-actions { top: 6px; }
 .unlock-opts { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
-.unlock-alt { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
+.unlock-alt { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
 .unlock-vaults { width: 100%; margin-top: 14px; text-align: left; }
 .unlock-vaults .lbl { font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
 .unlock-vaults .select { width: 100%; }
@@ -391,6 +392,11 @@ body.desktop { background: var(--bg); height: 100vh; min-height: 100vh; display:
 .fa.always { opacity: 1; }
 .alert-info { background: var(--accent-soft); border-color: color-mix(in oklch, var(--accent) 35%, transparent); }
 .alert-info .ico { color: var(--accent-text); }
+.locked-request { width: 100%; text-align: left; }
+.locked-request .alert { margin-bottom: 0; }
+#unlock-request { margin-bottom: 6px; }
+/* The Unlock window has a fixed height: the line takes the icon's place, so the links below stay in view. */
+#unlock-request:not([hidden]) + .vault-icon { display: none; }
 .detail-head .star { width: 16px; height: 16px; }
 .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 .type-grid .choice { padding: 10px 12px; grid-template-columns: 28px 1fr auto; gap: 10px; }
@@ -617,6 +623,15 @@ dialog[open].sheet.wide { display: flex; flex-direction: column; }
 .env-row .k { font-family: var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .env-row .input { height: 26px; font-family: var(--font-mono); font-size: 12px; }
 .env-row .v { font-family: var(--font-mono); color: var(--muted); text-align: right; }
+.env-conn-row { display: grid; grid-template-columns: 18px 1fr 160px 112px; gap: 10px; align-items: center; padding: 8px 12px; font-size: 12.5px; }
+.env-conn-row + .env-conn-row { border-top: 1px solid var(--border); }
+.env-conn-row .svc { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.env-conn-row .svc b { font-size: 13px; font-weight: 600; color: var(--fg); }
+.env-conn-row .svc .sub { font-size: 11px; color: var(--muted); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.env-conn-row .input { height: 26px; font-family: var(--font-mono); font-size: 12px; }
+.env-conn-row .v { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); text-align: right; white-space: nowrap; }
+.env-conn-row .v.warn { color: var(--ink-warning); }
+.sheet-foot .left.err { color: var(--ink-critical); }
 textarea.input-area { width: 100%; min-height: 110px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 8px 10px; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--fg); resize: vertical; }
 textarea.input-area:focus { outline: 3px solid var(--ring); border-color: var(--accent); }
 .disclosure { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--fg); }
@@ -639,8 +654,9 @@ textarea.input-area:focus { outline: 3px solid var(--ring); border-color: var(--
 main.stage { min-height: 0; }
 body.app .stage { place-items: stretch; }
 body.app .mac-window.compact, body.app .mac-window.unlock, body.app .mac-window.settings { width: auto; height: auto; }
-body.app .titlebar:not(.plain) { padding-left: 78px; }
-body.app .titlebar.plain { height: 52px; }
+body.app.darwin .titlebar:not(.plain) { padding-left: 78px; }
+body.app.darwin .titlebar.plain { height: 52px; }
+body.app:not(.darwin) .titlebar.plain:empty { display: none; }
 .titlebar.plain { position: relative; justify-content: center; }
 .titlebar.plain .tb-title { margin: 0; text-align: center; }
 .empty .btn { margin-top: 12px; }
@@ -693,6 +709,17 @@ body.app .titlebar.plain { height: 52px; }
 .tmpl b { font-size: 13px; font-weight: 600; display: block; }
 .tmpl .needs { font-size: 11px; color: var(--fg); display: block; margin-top: 1px; }
 .tmpl .to { font-size: 11px; color: var(--muted); font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.tmpl-search { position: relative; width: 240px; }
+.tmpl-search .input { padding: 0 26px 0 28px; }
+.tmpl-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.tmpl-search > [data-icon] { position: absolute; left: 8px; top: 6px; color: var(--muted); pointer-events: none; }
+.tmpl-search .clear { position: absolute; right: 5px; top: 5px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.tmpl-search .clear:hover { background: var(--fg-soft-2); color: var(--fg); }
+.tmpl-search .clear .ico { width: 12px; height: 12px; }
+.tmpl-empty { padding: 14px 2px 4px; font-size: 13px; color: var(--muted); }
+.guide-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.key-link { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.key-link .ico { width: 12px; height: 12px; }
 
 .fe-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; padding: 9px 0; }
 .fe-row + .fe-row { border-top: 1px solid var(--border); }
@@ -748,6 +775,7 @@ body.app .mac-window.unlock { overflow: auto; }
   <div class="mac-window unlock">
     <div class="titlebar plain"></div>
     <div class="unlock-card">
+      <div class="locked-request" id="unlock-request" hidden></div>
       <div class="vault-icon"><i data-icon="key"></i></div>
       <h1 id="unlock-title">Vault locked</h1>
       <div class="path" id="unlock-path"></div>
@@ -759,7 +787,7 @@ body.app .mac-window.unlock { overflow: auto; }
         <button type="submit" class="btn btn-primary btn-lg" id="unlock-btn">Unlock</button>
         <div class="unlock-opts"><button type="button" class="link-btn" data-open="#forgot" style="font-size:12px">Forgot the passphrase?</button><button type="button" class="link-btn" id="unlock-touch-id" style="font-size:12px" hidden>Use Touch ID</button></div>
       </form>
-      <div class="unlock-actions"><button type="button" class="link-btn" id="unlock-multiple" data-action="unlock-multiple" hidden>Unlock multiple…</button><div class="unlock-alt"><button type="button" class="link-btn" data-unlock-navigation data-action="add-vault" style="font-size:12px">Create a vault</button><button type="button" class="link-btn" data-unlock-navigation data-action="open-vault" style="font-size:12px">Open a vault file…</button></div></div>
+      <div class="unlock-actions"><button type="button" class="link-btn" id="unlock-multiple" data-action="unlock-multiple" hidden>Unlock multiple…</button><div class="unlock-alt"><button type="button" class="link-btn" data-unlock-navigation data-action="add-vault" style="font-size:12px">Create a vault</button><button type="button" class="link-btn" data-unlock-navigation data-action="open-vault" style="font-size:12px">Open a vault file…</button><button type="button" class="link-btn" data-action="settings" style="font-size:12px">Settings…</button></div></div>
     </div>
   </div>
 </main>
@@ -774,6 +802,7 @@ body.app .mac-window.unlock { overflow: auto; }
         <h1>BlindDrop</h1>
       </aside>
       <section class="welcome-main">
+        <div class="locked-request" id="welcome-request" hidden></div>
         <div data-panel="start">
           <div class="wizard"><h2>Get started</h2></div>
           <div class="stackv" style="margin-top:18px">
@@ -781,6 +810,7 @@ body.app .mac-window.unlock { overflow: auto; }
             <button type="button" class="choice" data-tab="open"><i data-icon="folder"></i><span><b>Open an existing vault</b></span><i class="chev" data-icon="chevron"></i></button>
             <button type="button" class="choice" id="restore-setup" data-action="restore-setup"><i data-icon="archive"></i><span><b>Restore a setup backup</b><small>Vaults remain locked with their own passphrases</small></span><i class="chev" data-icon="chevron"></i></button>
             <span class="form-error" id="restore-err" role="alert" hidden></span>
+            <div style="margin-top:6px"><button type="button" class="link-btn" data-action="settings" style="font-size:12px">Settings…</button></div>
           </div>
         </div>
         <div data-panel="create" hidden class="wizard">
@@ -824,6 +854,7 @@ body.app .mac-window.unlock { overflow: auto; }
         <button type="button" class="tb-btn" data-action="new-connection" data-new-item><i data-icon="plus"></i>New connection</button>
         <div class="seg" id="mode-seg" data-segmented role="group" aria-label="View as"><button type="button" data-value="list" title="List (⌘1)" aria-label="List"><i data-icon="list"></i></button><button type="button" data-value="table" title="Table (⌘2)" aria-label="Table"><i data-icon="table"></i></button></div>
         <button type="button" class="tb-btn" data-action="lock" title="Lock all vaults (⌘L)" aria-label="Lock all vaults"><i data-icon="lock"></i></button>
+        <button type="button" class="tb-btn" data-action="settings" title="Settings (⌘,)" aria-label="Settings"><i data-icon="gear"></i></button>
       </div>
       <div class="tb-search"><i data-icon="search"></i><input type="search" id="q" data-search placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"><button type="button" class="clear" id="q-clear" hidden aria-label="Clear search"><i data-icon="x"></i></button></div>
     </div>
@@ -852,17 +883,17 @@ body.app .mac-window.unlock { overflow: auto; }
       <div data-panel="general">
         <div class="pref-row"><span class="lbl">Appearance</span><div class="opts"><div class="seg" role="radiogroup"><button type="button" data-theme-set="system" role="radio">System</button><button type="button" data-theme-set="light" role="radio"><i data-icon="sun"></i>Light</button><button type="button" data-theme-set="dark" role="radio"><i data-icon="moon"></i>Dark</button></div></div></div>
         <div class="pref-row app-only" id="row-startup"><span class="lbl">Startup</span><div class="opts"><label class="opt"><button type="button" role="switch" aria-checked="false" aria-label="Open at login" data-setting="openAtLogin"></button><span>Open at login</span></label></div></div>
-        <div class="pref-row app-only"><span class="lbl">Dock</span><div class="opts"><label class="opt"><button type="button" role="switch" aria-checked="true" aria-label="Show Dock icon" data-setting="showDockIcon"></button><span>Show Dock icon</span></label></div></div>
+        <div class="pref-row app-only mac-only" id="row-dock"><span class="lbl">Dock</span><div class="opts"><label class="opt"><button type="button" role="switch" aria-checked="true" aria-label="Show Dock icon" data-setting="showDockIcon"></button><span>Show Dock icon</span></label><span class="desc">Hiding the Dock icon keeps BlindDrop in the menu bar only; macOS hides the app menu bar while it is off.</span></div></div>
       </div>
       <div data-panel="security" hidden id="panel-security">
-        <div class="pref-row"><span class="lbl">App defaults</span><div class="opts"><label class="opt app-only" for="idle-lock-minutes"><span>After</span><select class="select" id="idle-lock-minutes" aria-label="Lock after inactivity"><option value="0">Off</option><option value="1">1 minute idle</option><option value="5">5 minutes idle</option><option value="15">15 minutes idle</option><option value="30">30 minutes idle</option><option value="60">1 hour idle</option></select></label><label class="opt"><button type="button" role="switch" aria-checked="true" aria-label="Lock on sleep" data-setting="lockOnSleep"></button><span>When the Mac sleeps</span></label><label class="opt"><button type="button" role="switch" aria-checked="false" aria-label="Lock on screen lock" data-setting="lockOnScreenLock"></button><span>When the screen locks</span></label></div></div>
+        <div class="pref-row"><span class="lbl">App defaults</span><div class="opts"><label class="opt app-only" for="idle-lock-minutes"><span>After</span><select class="select" id="idle-lock-minutes" aria-label="Lock after inactivity"><option value="0">Off</option><option value="1">1 minute idle</option><option value="5">5 minutes idle</option><option value="15">15 minutes idle</option><option value="30">30 minutes idle</option><option value="60">1 hour idle</option></select></label><label class="opt"><button type="button" role="switch" aria-checked="true" aria-label="Lock on sleep" data-setting="lockOnSleep"></button><span id="sleep-label">When the Mac sleeps</span></label><label class="opt screen-lock-opt"><button type="button" role="switch" aria-checked="false" aria-label="Lock on screen lock" data-setting="lockOnScreenLock"></button><span>When the screen locks</span></label></div></div>
       </div>
       <div data-panel="sessions" hidden>
         <div class="pref-row"><span class="lbl">Agent access</span><div class="opts"><label class="opt"><button type="button" role="switch" aria-checked="true" aria-label="Agent access" data-setting="sessionFile"></button><span>Let installed integrations use your connections</span></label></div></div>
         <div class="pref-row"><span class="lbl">Port</span><div class="opts"><div class="opt"><input class="input mono" id="session-port" style="width:90px" aria-label="Port"></div><span class="desc">Chosen randomly and saved. If busy, the next available port is saved.</span><span class="err form-error" id="port-err" hidden></span></div></div>
         <div class="pref-sep"></div>
-        <div class="pref-row"><span class="lbl">Claude Code</span><div class="opts" id="integration-claude"><span class="desc">Checking integration…</span></div></div>
-        <div class="pref-row"><span class="lbl">Codex</span><div class="opts" id="integration-codex"><span class="desc">Checking integration…</span></div></div>
+        <div id="integration-rows"></div>
+        <div class="pref-row app-only"><span class="lbl">Other agent apps</span><div class="opts" id="integration-manual"></div></div>
       </div>
       <div data-panel="vault" hidden>
         <div id="vaults-panel"></div>
@@ -1314,17 +1345,22 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     : '<button type="button" class="menu-item"' + (i.action ? ' data-action="' + i.action + '"' : '') + (i.open ? ' data-open="' + i.open + '"' : '') + (i.lock ? ' data-lockable' : '') + '>' + i.label + (i.kbd ? '<span class="kbd">' + i.kbd + '</span>' : '') + '</button>';
   const menu = (label, items, cls) => '<div class="menu' + (cls ? ' ' + cls : '') + '"><button type="button">' + label + '</button><div class="menu-dropdown">' + items.map(item).join('') + '</div></div>';
   FK.chrome = function () {
+    const k = s => FK.isMac ? s : s.replaceAll('⇧⌘', 'Ctrl+Shift+').replaceAll('⌃⌘', 'Ctrl+Shift+').replaceAll('⌘', 'Ctrl+');
     document.body.insertAdjacentHTML('beforeend',
       '<dialog id="about"><div class="dialog-body about"><div class="tile lg brandtile">' + FK.icon('key') + '</div><div class="dialog-title">' + FK.appName + '</div><div class="dialog-text"><span id="about-version"></span></div></div><div class="dialog-actions"><button type="button" class="btn" data-close>OK</button></div></dialog>'
-      + '<dialog id="shortcuts"><div class="dialog-body"><div class="dialog-title">Keyboard shortcuts</div><div class="shortcut-grid">' + [['⌘N', 'New connection'], ['⇧⌘N', 'New secret'], ['⌘F', 'Search'], ['⌘1 / ⌘2', 'List or table'], ['⌘E', 'Edit connection'], ['⌘R', 'Edit secret'], ['⇧⌘C', 'Copy connection name'], ['⌘O', 'Open vault'], ['⌘L', 'Lock all vaults'], ['⌘,', 'Settings']].map(s => '<span class="kbd">' + s[0] + '</span><span>' + s[1] + '</span>').join('') + '</div></div><div class="dialog-actions"><button type="button" class="btn" data-close>Done</button></div></dialog>');
+      + '<dialog id="shortcuts"><div class="dialog-body"><div class="dialog-title">Keyboard shortcuts</div><div class="shortcut-grid">' + [['⌘N', 'New connection'], ['⇧⌘N', 'New secret'], ['⌘F', 'Search'], ['⌘1 / ⌘2', 'List or table'], ['⌘E', 'Edit connection'], ['⌘R', 'Edit secret'], ['⇧⌘C', 'Copy connection name'], ['⌘O', 'Open vault'], ['⌘L', 'Lock all vaults'], ['⌘,', 'Settings']].map(s => '<span class="kbd">' + k(s[0]) + '</span><span>' + s[1] + '</span>').join('') + '</div></div><div class="dialog-actions"><button type="button" class="btn" data-close>Done</button></div></dialog>');
+    if (!FK.isMac) {
+      $$('[title*="⌘"]').forEach(el => { el.title = k(el.title); });
+      $$('#ctx-conn .kbd').forEach(el => { el.textContent = k(el.textContent); });
+    }
     if (!window.desktop) {
       document.body.insertAdjacentHTML('afterbegin', '<div class="menubar no-select">'
-        + menu(FK.appName, [{ label: 'About ' + FK.appName, open: '#about' }, '-', { label: 'Settings…', kbd: '⌘,', action: 'settings' }, '-', { label: 'Lock all vaults', kbd: '⌘L', action: 'lock', lock: true }, '-', { label: 'Hide ' + FK.appName, kbd: '⌘H' }], 'app')
-        + menu('File', [{ label: 'New connection…', kbd: '⌘N', action: 'new-connection', lock: true }, { label: 'New secret…', kbd: '⇧⌘N', action: 'new-secret', lock: true }, '-', { label: 'Import .env file…', action: 'import-env', lock: true }, { label: 'Import connection definition…', action: 'import-json', lock: true }, '-', { label: 'Add or open a vault…', kbd: '⌘O', action: 'open-vault' }, '-', { label: 'Close window', kbd: '⌘W' }])
-        + menu('Edit', [{ label: 'Undo', kbd: '⌘Z' }, '-', { label: 'Cut', kbd: '⌘X' }, { label: 'Copy', kbd: '⌘C' }, { label: 'Paste', kbd: '⌘V' }, { label: 'Select all', kbd: '⌘A' }, '-', { label: 'Find', kbd: '⌘F', action: 'focus-search', lock: true }])
-        + menu('View', [{ label: 'As list', kbd: '⌘1', action: 'mode-list', lock: true }, { label: 'As table', kbd: '⌘2', action: 'mode-table', lock: true }, '-', { label: 'Show sidebar', kbd: '⌃⌘S', action: 'toggle-sidebar', lock: true }, '-', { label: 'Connections', action: 'view-connections', lock: true }, { label: 'Secrets', action: 'view-secrets', lock: true }, { label: 'Activity', action: 'view-activity', lock: true }])
-        + menu('Window', [{ label: 'Minimize', kbd: '⌘M' }, { label: 'Zoom' }])
-        + menu('Help', [{ label: FK.appName + ' Help' }, { label: 'Keyboard shortcuts', kbd: '⌘/', open: '#shortcuts' }])
+        + menu(FK.appName, [{ label: 'About ' + FK.appName, open: '#about' }, '-', { label: 'Settings…', kbd: k('⌘,'), action: 'settings' }, '-', { label: 'Lock all vaults', kbd: k('⌘L'), action: 'lock', lock: true }, '-', { label: 'Hide ' + FK.appName, kbd: k('⌘H') }], 'app')
+        + menu('File', [{ label: 'New connection…', kbd: k('⌘N'), action: 'new-connection', lock: true }, { label: 'New secret…', kbd: k('⇧⌘N'), action: 'new-secret', lock: true }, '-', { label: 'Import .env file…', action: 'import-env', lock: true }, { label: 'Import connection definition…', action: 'import-json', lock: true }, '-', { label: 'Add or open a vault…', kbd: k('⌘O'), action: 'open-vault' }, '-', { label: 'Close window', kbd: k('⌘W') }])
+        + menu('Edit', [{ label: 'Undo', kbd: k('⌘Z') }, '-', { label: 'Cut', kbd: k('⌘X') }, { label: 'Copy', kbd: k('⌘C') }, { label: 'Paste', kbd: k('⌘V') }, { label: 'Select all', kbd: k('⌘A') }, '-', { label: 'Find', kbd: k('⌘F'), action: 'focus-search', lock: true }])
+        + menu('View', [{ label: 'As list', kbd: k('⌘1'), action: 'mode-list', lock: true }, { label: 'As table', kbd: k('⌘2'), action: 'mode-table', lock: true }, '-', { label: 'Show sidebar', kbd: k('⌃⌘S'), action: 'toggle-sidebar', lock: true }, '-', { label: 'Connections', action: 'view-connections', lock: true }, { label: 'Secrets', action: 'view-secrets', lock: true }, { label: 'Activity', action: 'view-activity', lock: true }])
+        + menu('Window', [{ label: 'Minimize', kbd: k('⌘M') }, { label: 'Zoom' }])
+        + menu('Help', [{ label: FK.appName + ' Help' }, { label: 'Keyboard shortcuts', kbd: k('⌘/'), open: '#shortcuts' }])
         + '</div>');
     }
     FK.hydrateIcons(document.body);
@@ -1346,6 +1382,14 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
   FK.tab = params.get('tab') || '';
   if (TOKEN) history.replaceState(null, '', location.pathname);
   FK.app = !!window.desktop;
+  FK.platform = window.desktop && window.desktop.platform
+    ? window.desktop.platform
+    : (/Mac/i.test(navigator.platform || '') ? 'darwin' : /Win/i.test(navigator.platform || '') ? 'win32' : 'linux');
+  FK.isMac = FK.platform === 'darwin';
+  FK.appLabel = FK.isMac ? 'BlindDrop Mac app' : 'BlindDrop desktop app';
+  FK.revealLabel = FK.isMac ? 'Reveal in Finder' : FK.platform === 'win32' ? 'Show in Explorer' : 'Show in file manager';
+  FK.sleepLabel = FK.isMac ? 'When the Mac sleeps' : 'When the computer sleeps';
+  FK.hasScreenLock = FK.platform !== 'linux';
   FK.hasToken = !!TOKEN;
   /* The Mac app's launch window: its Unlock screen tries Touch ID or Without asking on its own, once. */
   FK.launch = FK.app && FK.mode === 'main' && params.get('launch') === '1';
@@ -1383,8 +1427,9 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
 
   let lastSignature = '';
   let loadGeneration = 0, latestLoad = Promise.resolve();
-  /* An agent's unlock request deferred by an open dialog opens on a later load, even one whose state is unchanged. */
-  const showRequest = () => { if (FK.showUnlockRequest) FK.showUnlockRequest(); };
+  /* An agent's unlock request deferred by an open dialog opens on a later load, even one whose state is unchanged;
+     so does an agent's connection request, after it. */
+  const showRequest = () => { if (FK.showUnlockRequest) FK.showUnlockRequest(); if (FK.showConnectionRequest) FK.showConnectionRequest(); };
   FK.load = function (options) {
     const generation = ++loadGeneration;
     return latestLoad = load(options, generation);
@@ -1399,15 +1444,18 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     if (locked.length) document.dispatchEvent(new CustomEvent('fk:vaults-locked', { detail: { names: locked, all: !anyUnlocked } }));
     const list = anyUnlocked ? await FK.api('/api/list') : null;
     const activity = anyUnlocked ? await FK.api('/api/activity?limit=500') : null;
-    // Provider recipes are static server data: read once, retried on a later load if unavailable.
-    if (anyUnlocked && !recipesLoaded) {
-      try { const res = await FK.api('/api/recipes'); FK.recipes = (Array.isArray(res && res.recipes) ? res.recipes : []).filter(r => r && typeof r.id === 'string' && r.auth && typeof r.auth.type === 'string'); recipesLoaded = true; } catch (error) { }
+    // Provider recipes are static server data: read once, retried on a later load if unavailable. A waiting
+    // connection request names its template on the Unlock and Welcome screens too.
+    const requested = Array.isArray(state.connectionRequests) && state.connectionRequests.length > 0;
+    let recipesArrived = false;
+    if ((anyUnlocked || requested) && !recipesLoaded) {
+      try { const res = await FK.api('/api/recipes'); FK.recipes = (Array.isArray(res && res.recipes) ? res.recipes : []).filter(r => r && typeof r.id === 'string' && r.auth && typeof r.auth.type === 'string'); recipesLoaded = recipesArrived = true; } catch (error) { }
     }
     // A delayed pre-lock read must never replace a newer owner state. Callers
     // awaiting a superseded load also wait for the current state before routing.
     if (generation !== loadGeneration) return latestLoad;
     const signature = JSON.stringify([state, settings, list, activity]);
-    if (quiet && signature === lastSignature) return void showRequest();
+    if (quiet && signature === lastSignature) { if (recipesArrived && FK.renderLockedRequest) FK.renderLockedRequest(); return void showRequest(); }
     lastSignature = signature;
     FK.state = state; FK.settings = settings;
     FK.ui = (settings.ui && typeof settings.ui === 'object') ? settings.ui : {};
@@ -1431,7 +1479,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       FK.groups = [...gs].sort().map(g => ({ id: g, name: g }));
       FK.events = (activity.events || []).map(e => ({ t: new Date(e.timestamp), conn: e.connection, outcome: e.outcome, code: e.code, httpStatus: e.httpStatus, grant: e.grantId, vault: e.vault, tool: e.tool || null }));
     } else { FK.connections = []; FK.secretsByVault = {}; FK.secretList = []; FK.groups = []; FK.events = []; }
-    FK.applyTheme(); FK.chromeState(); void bridge().catch(() => { }); FK.render(); showRequest();
+    FK.applyTheme(); FK.chromeState(); void bridge().catch(() => { }); FK.render(); if (FK.renderLockedRequest) FK.renderLockedRequest(); showRequest();
   }
   FK.anyUnlocked = () => FK.vaults.some(v => v.unlocked);
   FK.vaultExists = () => FK.vaults.some(v => v.exists);
@@ -1517,7 +1565,14 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
   };
   FK.go = function () {
     if (FK.mode === 'settings') { FK.screen('settings'); FK.render(); return; }
-    if (FK.anyUnlocked()) { if (FK.current !== 'vault') FK.screen('vault'); FK.renderVault(); return; }
+    if (FK.anyUnlocked()) {
+      const arriving = FK.current !== 'vault';
+      if (arriving) FK.screen('vault');
+      FK.renderVault();
+      /* An unlock or a new vault reaches the workspace with no state load after it: a waiting connection request opens now. */
+      if (arriving && FK.showConnectionRequest) FK.showConnectionRequest();
+      return;
+    }
     if (FK.vaultExists() || FK.vaults.some(v => v.registered)) { if (FK.current !== 'unlock') FK.screen('unlock'); FK.renderUnlock(); return; }
     if (FK.current !== 'welcome') FK.screen('welcome');
     FK.renderWelcome();
@@ -1573,26 +1628,27 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
 
   document.body.insertAdjacentHTML('beforeend',
     '<dialog id="conn-sheet" class="sheet wide" data-static><div class="sheet-head"><h2 id="cs-title">New connection</h2><span class="grow"></span><button type="button" class="btn btn-sm" data-action="cs-templates"><i data-icon="layers"></i>Templates</button></div><div class="sheet-body">'
+    + '<div class="alert alert-info" id="cs-request" hidden><i data-icon="info"></i><div id="cs-request-text"></div></div>'
     + '<div class="f" id="cs-modal-variant" hidden><div class="seg" id="cs-modal-seg" data-segmented role="group" aria-label="Modal access" style="align-self:flex-start"><button type="button" data-value="modal">Deployed Function</button><button type="button" data-value="modal-web">Web endpoint</button></div><span class="help" id="cs-modal-help"></span></div>'
     + '<div class="f-row"><div class="f"><label for="cs-name">Name</label><input class="input mono" id="cs-name" placeholder="stripe-test" spellcheck="false" autocomplete="off" autofocus><span class="err" id="cs-name-err" hidden></span></div><div class="f"><label for="cs-origin">Origin</label><input class="input mono" id="cs-origin" placeholder="https://api.example.com" spellcheck="false" autocomplete="off"><span class="err" id="cs-origin-err" hidden></span></div></div>'
     + '<div class="f" id="cs-private" hidden><label class="check"><input type="checkbox" id="cs-allow-private"> Allow this private network address</label></div>'
-    + '<div class="f"><div class="f" id="cs-auth-wrap"><span class="lbl">How does this API take the credential?</span><div class="auth-grid" id="cs-auth">' + AUTH.map(a => '<button type="button" class="auth-opt" data-auth="' + a[0] + '"><b>' + a[1] + '</b><span>' + a[2] + '</span></button>').join('') + '</div><button type="button" class="disclosure" id="cs-more-btn" aria-expanded="false">' + FK.icon('chevron') + 'More ways</button><div class="auth-grid" id="cs-auth-more" hidden>' + AUTH_MORE.map(a => '<button type="button" class="auth-opt" data-auth="' + a[0] + '"><b>' + a[1] + '</b><span>' + a[2] + '</span></button>').join('') + '</div></div><span class="desc" id="cs-template-guide" hidden></span></div>'
+    + '<div class="f"><div class="f" id="cs-auth-wrap"><span class="lbl">How does this API take the credential?</span><div class="auth-grid" id="cs-auth">' + AUTH.map(a => '<button type="button" class="auth-opt" data-auth="' + a[0] + '"><b>' + a[1] + '</b><span>' + a[2] + '</span></button>').join('') + '</div><button type="button" class="disclosure" id="cs-more-btn" aria-expanded="false">' + FK.icon('chevron') + 'More ways</button><div class="auth-grid" id="cs-auth-more" hidden>' + AUTH_MORE.map(a => '<button type="button" class="auth-opt" data-auth="' + a[0] + '"><b>' + a[1] + '</b><span>' + a[2] + '</span></button>').join('') + '</div></div><div class="guide-row" id="cs-guide-wrap" hidden><span class="desc" id="cs-template-guide"></span><a class="key-link" id="cs-key-url" target="_blank" rel="noopener noreferrer" hidden>Get a key<i data-icon="external"></i></a></div></div>'
     + '<div class="f"><div id="cs-fields" class="stackv"></div><span class="err" id="cs-fields-err" hidden></span></div><div class="f"><div class="secret-destination"><div><span class="lbl">Credentials</span><span class="desc">Choose a stored secret or enter a new name.</span></div><label for="cs-vault">New secrets in <select class="select" id="cs-vault" aria-label="New secrets in"></select></label></div><div class="pref-inline" id="cs-bundle-wrap" hidden><label class="slot-cap" for="cs-bundle">Use existing bundle</label><select class="select" id="cs-bundle" aria-label="Use existing bundle"></select></div><div id="cs-slots" class="stackv"></div><span class="err" id="cs-slot-err" hidden></span></div>'
     + '<label class="check" id="cs-tls-wrap"><input type="checkbox" id="cs-tls"> Also present a client certificate (mutual TLS)</label>'
     + '<div class="f"><span class="lbl">Request</span><div class="preview-box" id="cs-preview"></div></div><div class="f"><span class="lbl">Groups</span><div class="chips" id="cs-groups"></div></div>'
     + '<span class="dialog-text" id="cs-status" role="status" hidden></span><span class="err form-error" id="cs-save-err" role="alert" tabindex="-1" hidden></span>'
     + '</div><div class="sheet-foot"><button type="button" class="btn" data-action="cs-cancel">Cancel</button><button type="button" class="btn btn-primary" data-action="cs-save" id="cs-save">Add connection</button></div></dialog>'
-    + '<dialog id="template-sheet" class="sheet wide" data-static><div class="sheet-head"><h2>Choose a template</h2></div><div class="sheet-body" id="tmpl-body"></div><div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button></div></dialog>'
+    + '<dialog id="template-sheet" class="sheet wide" data-static><div class="sheet-head"><h2>Choose a template</h2><span class="grow"></span><div class="tmpl-search" id="tmpl-search-wrap"><i data-icon="search"></i><input type="search" class="input" id="tmpl-q" placeholder="Filter services" aria-label="Filter services" autocomplete="off" spellcheck="false" autofocus><button type="button" class="clear" id="tmpl-q-clear" hidden aria-label="Clear filter"><i data-icon="x"></i></button></div></div><div class="sheet-body" id="tmpl-body"></div><div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button></div></dialog>'
     + '<dialog id="secret-sheet" class="sheet wide" data-static><div class="sheet-head"><h2 id="ss-title">New secret</h2></div><div class="sheet-body">'
     + '<div class="f-row" data-ss-form><div class="f"><label for="ss-name">Name</label><input class="input mono" id="ss-name" spellcheck="false" autocomplete="off"><span class="err" id="ss-name-err" hidden></span></div><div class="f"><label for="ss-vault">Vault</label><select class="select" id="ss-vault" aria-label="Vault"></select></div></div>'
-    + '<div class="f" data-ss-form><label for="ss-type">Type</label><select class="select" id="ss-type" style="max-width:280px" aria-label="Type"></select></div>'
+    + '<div class="f" data-ss-form><label for="ss-type">Type</label><div class="pref-inline"><select class="select" id="ss-type" style="max-width:280px" aria-label="Type"></select><a class="key-link" id="ss-key-url" target="_blank" rel="noopener noreferrer" hidden>Get a key<i data-icon="external"></i></a></div></div>'
     + '<div class="f" data-ss-form><span class="lbl">Fields</span><div id="ss-fields" class="stackv"></div><span class="err" id="ss-field-err" hidden></span></div>'
     + '<div data-ss-form><button type="button" class="btn btn-sm" data-action="ss-add-field">' + FK.icon('plus') + 'Add field</button></div>'
     + '<div id="ss-used" class="fe-id" data-ss-form></div>'
     + '<span class="err form-error" id="ss-save-err" role="alert" tabindex="-1" hidden></span>'
     + '<div id="ss-saved" hidden><div class="dialog-title" id="ss-saved-text"></div><div class="dialog-text">Stored credentials do nothing until a connection uses them.</div></div>'
     + '</div><div class="sheet-foot"><button type="button" class="btn" data-close id="ss-cancel">Cancel</button><button type="button" class="btn btn-primary" data-action="ss-save" id="ss-save">Save</button><button type="button" class="btn" data-close id="ss-done" hidden>Done</button><button type="button" class="btn btn-primary" data-action="ss-create-conn" id="ss-connect" hidden>Create connection…</button></div></dialog>'
-    + '<dialog id="env-sheet" class="sheet wide" data-static><div class="sheet-head"><h2>Import a .env file</h2><span class="grow"></span><select class="select" id="env-vault" style="width:auto" aria-label="Vault"></select></div><div class="sheet-body"><div class="f"><div class="dropzone" id="env-drop">Drop a .env file here, <label class="link-btn" style="cursor:pointer">choose a file<input type="file" id="env-file" hidden></label>, or paste below.</div><textarea class="input-area" id="env-text" placeholder="STRIPE_SECRET_KEY=…" spellcheck="false"></textarea></div><div class="f" id="env-found" hidden><span class="lbl" id="env-count"></span><div class="env-table" id="env-rows"></div></div><label class="check" id="env-trash-wrap" hidden><input type="checkbox" id="env-trash" checked> Move the file to the Trash when done</label></div><div class="sheet-foot"><span class="left" id="env-note"></span><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn btn-primary" data-action="env-save" id="env-save" disabled>Import</button></div></dialog>'
+    + '<dialog id="env-sheet" class="sheet wide" data-static><div class="sheet-head"><h2>Import a .env file</h2><span class="grow"></span><select class="select" id="env-vault" style="width:auto" aria-label="Vault"></select></div><div class="sheet-body"><div class="f"><div class="dropzone" id="env-drop">Drop a .env file here, <label class="link-btn" style="cursor:pointer">choose a file<input type="file" id="env-file" hidden></label>, or paste below.</div><textarea class="input-area" id="env-text" placeholder="OPENAI_API_KEY=…" spellcheck="false"></textarea></div><div class="f" id="env-conns-found" hidden><span class="lbl" id="env-conns-count"></span><div class="env-table" id="env-conn-rows"></div></div><div class="f" id="env-found" hidden><span class="lbl" id="env-count"></span><div class="env-table" id="env-rows"></div></div><label class="check" id="env-trash-wrap" hidden><input type="checkbox" id="env-trash" checked> Move the file to the Trash when done</label></div><div class="sheet-foot"><span class="left" id="env-note"></span><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn btn-primary" data-action="env-save" id="env-save" disabled>Import</button></div></dialog>'
     + '<dialog id="json-sheet" class="sheet wide" data-static><div class="sheet-head"><h2>Import a connection definition</h2><span class="grow"></span><select class="select" id="js-vault" style="width:auto" aria-label="Vault"></select></div><div class="sheet-body"><div class="f"><label for="js-name">Name</label><input class="input mono" id="js-name" spellcheck="false" style="max-width:280px"><span class="err" id="js-name-err" hidden></span></div><div class="f"><label for="js-text">Definition</label><textarea class="input-area" id="js-text" style="min-height:220px" spellcheck="false" placeholder=\'{ "origin": "https://api.example.com", "auth": { "type": "bearer", "secret": "my-secret#token" } }\'></textarea><span class="err" id="js-err" hidden></span></div></div><div class="sheet-foot"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn btn-primary" data-action="js-save">Import</button></div></dialog>'
     + '<dialog id="group-sheet" data-static><div class="dialog-body stackv"><div class="dialog-title" id="gs-title">Add to group</div><div id="gs-list" class="stackv"></div><div class="f"><label for="gs-new">New group</label><input class="input mono" id="gs-new" placeholder="project-name" spellcheck="false"></div></div><div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn btn-primary" data-action="gs-save">Done</button></div></dialog>'
     + '<dialog id="vault-sheet" data-static><div class="dialog-body stackv"><div class="dialog-title" id="vs-title">Add a vault</div><div class="seg" id="vs-mode" data-segmented role="group" aria-label="Mode"><button type="button" data-value="create" class="active">Create</button><button type="button" data-value="open">Open existing</button></div><div class="f"><label for="vs-name">Name</label><input class="input mono" id="vs-name" spellcheck="false" autocomplete="off"><span class="err" id="vs-name-err" hidden></span></div><div class="f"><label for="vs-path">Location</label><div style="display:flex;gap:8px"><input class="input mono" id="vs-path" spellcheck="false" autocomplete="off"><button type="button" class="btn" id="vs-choose" data-action="vs-choose">Choose…</button></div><span class="err" id="vs-path-err" hidden></span></div><div class="f" id="vs-pp-row"><label for="vs-pp">Passphrase</label><div class="input-wrap"><input class="input" type="password" id="vs-pp" autocomplete="new-password" spellcheck="false"><div class="input-actions"><button type="button" class="icon-btn" data-reveal="#vs-pp" aria-label="Show while typing"><i data-icon="eye"></i></button></div></div><div class="strength-line"><div class="meter" data-strength="#vs-pp"><i></i></div><span class="meter-label"></span></div><label for="vs-pp2">Confirm</label><input class="input" type="password" id="vs-pp2" autocomplete="new-password"><span class="err form-error" id="vs-pp-err" hidden></span></div></div><div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn btn-primary" data-action="vs-save" id="vs-save">Create vault</button></div></dialog>'
@@ -1815,6 +1871,24 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       const tls = key.startsWith('tls.'); delete D.slots[(tls ? 'tls:' : 'auth:') + (tls ? key.slice(4) : key)];
     });
   }
+  function validKeyUrl(rec) {
+    if (!rec || typeof rec.keyUrl !== 'string') return '';
+    try { const u = new URL(rec.keyUrl); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch (e) { return ''; }
+  }
+  function setKeyLink(el, rec) {
+    if (!el) return;
+    const url = validKeyUrl(rec);
+    if (url) { el.href = url; el.dataset.keyRecipe = rec.id; el.hidden = false; }
+    else { el.removeAttribute('href'); delete el.dataset.keyRecipe; el.hidden = true; }
+  }
+  // In the Mac app Electron denies new windows and external navigation, so open the recipe's own bundled URL through the owner server's system-browser launcher (the same launcher OAuth consent uses). In a regular browser, let the <a> open natively.
+  document.addEventListener('click', e => {
+    const link = e.target.closest('a[data-key-recipe]');
+    if (!link || !FK.app) return;
+    e.preventDefault();
+    const id = link.dataset.keyRecipe;
+    if (id) FK.api('/api/recipes/open-key-url', { id }).catch(() => FK.toast('Could not open your browser.'));
+  });
   function syncMore() { const more = AUTH_MORE.some(a => a[0] === D.type); $('#cs-auth-more').hidden = !more; $('#cs-more-btn').classList.toggle('on', more); $('#cs-more-btn').setAttribute('aria-expanded', more); }
   function renderTypeParts() {
     const modal = D.type === 'modal', rec = recipeFor();
@@ -1830,8 +1904,11 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     if (modal) { $('#cs-origin').value = MODAL_ORIGIN; D.tlsOn = false; }
     $('#cs-origin').readOnly = modal;
     $('#cs-tls-wrap').hidden = modal;
+    const keyUrl = validKeyUrl(rec);
     $('#cs-template-guide').textContent = D.guide || '';
     $('#cs-template-guide').hidden = !D.guide;
+    setKeyLink($('#cs-key-url'), rec);
+    $('#cs-guide-wrap').hidden = !D.guide && !keyUrl;
     $('#cs-fields').innerHTML = fieldsHTML();
     const candidates = rec ? bundleCandidates(rec) : [];
     $('#cs-bundle-wrap').hidden = !candidates.length;
@@ -1968,6 +2045,10 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     const first = conn ? FK.slots(conn)[0] : null;
     const cv = (bundle && bundle.vault) || (first ? first.ref.vault : null) || (uv[0] ? uv[0].name : (FK.defaultVault() || {}).name);
     D = { editing: conn || null, type: conn ? conn.auth.type : 'bearer', vault: cv, auth: {}, tlsOn: !!(conn && conn.tls), bindings: [newBinding(cv)], groups: new Set(conn ? conn.groups : []), slots: {}, keepKeys: new Set(), recipe: null, recipeObj: null, guide: '', consent: null, redirectPort: '', modal: { app: '', function: '', environment: '', usage: '' }, account: '', bucket: '', literalClientId: false, originEdited: !!conn, nameAuto: false, bundleRef: first ? { vault: first.ref.vault, secret: first.ref.secret } : null, bundleChoice: '', saved: [], connSaved: '', busy: false, phase: 'edit', oauth: null };
+    /* Opened for an agent's request: its reason stays in view, as text. The sheet is the owner's and reports nothing back. */
+    const request = options && options.request;
+    $('#cs-request').hidden = !request;
+    $('#cs-request-text').textContent = request ? 'An agent asked for this connection: ' + request.reason : '';
     $('#cs-vault').innerHTML = vaultOptions(cv, true);
     $('#cs-vault').closest('label').hidden = !!conn;
     $('#cs-title').textContent = conn ? 'Edit ' + conn.name : 'New connection';
@@ -2414,18 +2495,115 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     return '<div class="alert ' + (failed ? 'alert-critical' : 'alert-info') + '">' + FK.icon(failed ? 'shieldwarn' : 'info') + '<div><b>Sign-in for ' + E(o.name || '') + ':</b> ' + E(text) + '</div><div class="alert-actions"><button type="button" class="btn btn-sm" data-action="oauth-release" data-attempt="' + E(o.id) + '">' + (pending ? 'Cancel sign-in' : 'Dismiss') + '</button></div></div>';
   };
   FK.renderOAuthAlert = function () { const el = $('#oauth-alert'); if (!el) return; el.innerHTML = FK.oauthAlertHTML(); FK.hydrateIcons(el); };
+  /* Agents' requests for a missing connection (state.connectionRequests, oldest first). The workspace shows one line
+     for each request still waiting; the reason is the agent's text, shown as text. */
+  const connectionRequests = () => Array.isArray(FK.state.connectionRequests) ? FK.state.connectionRequests : [];
+  const requestRecipe = r => r.template === 'custom' ? customRecipe() : FK.recipeById(r.template);
+  FK.requestAlertHTML = function () {
+    return connectionRequests().map(r => {
+      const rec = requestRecipe(r); if (!rec) return '';
+      return '<div class="alert alert-info">' + FK.icon('info') + '<div><b>An agent asked for ' + (r.template === 'custom' ? 'a connection' : 'a connection to ' + E(rec.name)) + ':</b> ' + E(r.reason) + '</div><div class="alert-actions"><button type="button" class="btn btn-sm" data-action="request-add" data-request="' + E(r.id) + '">Add…</button><button type="button" class="btn btn-sm" data-action="request-dismiss" data-request="' + E(r.id) + '">Dismiss</button></div></div>';
+    }).join('');
+  };
+  /* While locked or with no vault, the Unlock and Welcome screens show one line for the oldest request, with Dismiss
+     only: the form opens by itself after an unlock, and the agent's reason never sits beside the passphrase field. */
+  FK.renderLockedRequest = function () {
+    const request = connectionRequests()[0];
+    const rec = request && request.template !== 'custom' ? FK.recipeById(request.template) : null;
+    const html = !request ? '' : '<div class="alert alert-info">' + FK.icon('info') + '<div>An agent asked for a connection' + (rec ? ' to ' + E(rec.name) : '') + '.</div><div class="alert-actions"><button type="button" class="btn btn-sm" data-action="request-dismiss" data-request="' + E(request.id) + '">Dismiss</button></div></div>';
+    ['#unlock-request', '#welcome-request'].forEach(id => { const el = $(id); el.innerHTML = html; el.hidden = !html; FK.hydrateIcons(el); });
+  };
+  /* A request ends when its form opens or the owner dismisses it: the form opens first, and only then is the runtime told. */
+  function endRequest(id, add) {
+    const request = connectionRequests().find(r => r.id === id);
+    const rec = request && add ? requestRecipe(request) : null;
+    if (!request || (add && !rec)) return;
+    if (rec) openConn(null, rec, { request });
+    void FK.did(() => FK.api('/api/connection-request/done', { id }));
+  }
+  /* The oldest request opens its form by itself under the guard of an agent's unlock request (FK.showUnlockRequest),
+     and never while an unlock request is waiting: the unlock comes first. A request that has to wait is opened by a
+     later state load or on arriving in the workspace (FK.go). */
+  FK.showConnectionRequest = function () {
+    const request = connectionRequests()[0];
+    if (FK.mode !== 'main' || !request || FK.state.unlockRequest || FK.current !== 'vault' || document.querySelector('dialog[open]') || FK.unlockFlow.busy() || FK.quickBusy) return;
+    endRequest(request.id, true);
+  };
 
-  /* ── template picker: the server's recipes, Custom last ── */
+  /* ── template picker: the server's recipes, filterable, Custom last ── */
   function tmplCard(t) { return '<button type="button" class="tmpl" data-template="' + E(t.id) + '"><span class="tile sm mono-tile">' + E(String(t.name || '?')[0]) + '</span><span><b>' + E(t.name) + '</b><span class="needs">' + E(t.needs || '') + '</span><span class="to">' + E(t.origin || t.originTemplate || 'you choose') + '</span></span></button>'; }
   const customRecipe = () => FK.recipes.find(r => r.group === 'custom') || FK.customFallback;
-  let pickerBundle = null;
-  function openTemplates(options) {
-    const only = options && options.only; pickerBundle = (options && options.bundle) || null;
-    const tier = (title, list) => list.length ? '<div class="tmpl-tier">' + E(title) + '</div><div class="tmpl-grid">' + list.map(tmplCard).join('') + '</div>' : '';
-    $('#tmpl-body').innerHTML = only ? tier('Templates for ' + (pickerBundle ? pickerBundle.name : 'this secret'), only)
-      : tier('Popular', FK.recipes.filter(r => r.group === 'popular' && !r.hidden)) + tier('More providers', FK.recipes.filter(r => r.group === 'more' && !r.hidden)) + tier('Anything else', [customRecipe()]);
-    FK.openDialog('#template-sheet');
+  let pickerBundle = null, pickerOnly = null;
+  function tmplMatches(r, terms) {
+    const envVars = r.env && typeof r.env === 'object' ? Object.values(r.env).flat() : [];
+    const hay = [r.name, r.id, r.needs, r.origin, r.originTemplate].concat(envVars).filter(Boolean).join(' ').toLowerCase();
+    return terms.every(t => hay.includes(t));
   }
+  function renderTemplates() {
+    const tier = (title, list) => list.length ? '<div class="tmpl-tier">' + E(title) + '</div><div class="tmpl-grid">' + list.map(tmplCard).join('') + '</div>' : '';
+    if (pickerOnly) {
+      $('#tmpl-search-wrap').hidden = true;
+      $('#tmpl-body').innerHTML = tier('Templates for ' + (pickerBundle ? pickerBundle.name : 'this secret'), pickerOnly);
+      return;
+    }
+    $('#tmpl-search-wrap').hidden = false;
+    const raw = $('#tmpl-q').value.trim(), terms = raw.toLowerCase().split(/\s+/).filter(Boolean);
+    $('#tmpl-q-clear').hidden = !raw;
+    const custom = customRecipe();
+    if (!terms.length) {
+      $('#tmpl-body').innerHTML = tier('Popular', FK.recipes.filter(r => r.group === 'popular' && !r.hidden))
+        + tier('More providers', FK.recipes.filter(r => r.group === 'more' && !r.hidden))
+        + tier('Anything else', [custom]);
+    } else {
+      const pop = FK.recipes.filter(r => r.group === 'popular' && !r.hidden && tmplMatches(r, terms));
+      const more = FK.recipes.filter(r => r.group === 'more' && !r.hidden && tmplMatches(r, terms));
+      const any = pop.length + more.length > 0;
+      $('#tmpl-body').innerHTML = (any ? tier('Popular', pop) + tier('More providers', more)
+        : tmplMatches(custom, terms) ? '' : '<div class="tmpl-empty">No template matches “' + E(raw) + '”. Use Custom for any HTTPS API.</div>')
+        + tier('Anything else', [custom]);
+    }
+    $('#tmpl-body').scrollTop = 0;
+  }
+  function openTemplates(options) {
+    pickerOnly = (options && options.only) || null; pickerBundle = (options && options.bundle) || null;
+    $('#tmpl-q').value = '';
+    renderTemplates();
+    FK.openDialog('#template-sheet');
+    if (pickerOnly) { const first = $('#tmpl-body [data-template]'); if (first) first.focus(); }
+    else $('#tmpl-q').focus();
+  }
+  $('#tmpl-q').addEventListener('input', () => renderTemplates());
+  $('#tmpl-q-clear').addEventListener('click', () => { $('#tmpl-q').value = ''; renderTemplates(); $('#tmpl-q').focus(); });
+  $('#tmpl-q').addEventListener('keydown', e => {
+    if (e.key === 'Escape' && $('#tmpl-q').value) { e.preventDefault(); e.stopPropagation(); $('#tmpl-q').value = ''; renderTemplates(); return; }
+    if (e.key === 'ArrowDown') { const first = $('#tmpl-body [data-template]'); if (first) { e.preventDefault(); first.focus(); } return; }
+    if (e.key === 'Enter') {
+      const first = $('#tmpl-body [data-template]'); if (!first) return;
+      e.preventDefault();
+      if ($('#tmpl-q').value.trim()) first.click(); else first.focus();
+    }
+  });
+  $('#tmpl-body').addEventListener('keydown', e => {
+    const card = e.target.closest('[data-template]');
+    if (!card || !['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    const cards = $$('#tmpl-body [data-template]'), idx = cards.indexOf(card);
+    if (idx < 0) return;
+    e.preventDefault();
+    if (e.key === 'ArrowRight') { if (idx + 1 < cards.length) cards[idx + 1].focus(); return; }
+    if (e.key === 'ArrowLeft') { if (idx > 0) cards[idx - 1].focus(); else if (!pickerOnly) $('#tmpl-q').focus(); return; }
+    const grid = card.closest('.tmpl-grid'), inGrid = grid ? $$('[data-template]', grid) : [], pos = inGrid.indexOf(card);
+    const grids = $$('#tmpl-body .tmpl-grid'), gIdx = grids.indexOf(grid);
+    if (e.key === 'ArrowDown') {
+      if (pos + 2 < inGrid.length) inGrid[pos + 2].focus();
+      else if (gIdx + 1 < grids.length) { const next = $$('[data-template]', grids[gIdx + 1]); if (next.length) next[Math.min(pos % 2, next.length - 1)].focus(); }
+      else if (pos + 1 < inGrid.length) inGrid[pos + 1].focus();
+    } else if (e.key === 'ArrowUp') {
+      if (pos - 2 >= 0) inGrid[pos - 2].focus();
+      else if (gIdx > 0) { const prev = $$('[data-template]', grids[gIdx - 1]); if (prev.length) { const row = Math.floor((prev.length - 1) / 2) * 2; prev[Math.min(row + (pos % 2), prev.length - 1)].focus(); } }
+      else if (!pickerOnly) $('#tmpl-q').focus();
+    }
+  });
+  $('#template-sheet').addEventListener('close', () => { pickerOnly = null; pickerBundle = null; $('#tmpl-q').value = ''; $('#tmpl-q-clear').hidden = true; });
   $('#template-sheet').addEventListener('click', e => {
     const b = e.target.closest('[data-template]'); if (!b) return;
     const id = b.dataset.template; const rec = id === 'custom' ? customRecipe() : FK.recipeById(id);
@@ -2494,6 +2672,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     $('#ss-title').textContent = existing ? 'Edit ' + name : 'New secret';
     $('#ss-vault').innerHTML = vaultOptions(dv); $('#ss-vault').disabled = !!existing;
     $('#ss-type').innerHTML = typeOptions(D2.type);
+    setKeyLink($('#ss-key-url'), FK.typeRecipe(D2.type));
     const nn = $('#ss-name'); nn.value = name || ''; nn.readOnly = !!existing;
     const used = existing ? FK.usedByConns(dv, name) : [];
     $('#ss-used').textContent = existing && used.length ? 'Used by ' + used.map(c => c.name).join(', ') : '';
@@ -2503,7 +2682,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
   const ssheet = $('#secret-sheet');
   ssheet.addEventListener('change', e => {
     if (!D2) return;
-    if (e.target.id === 'ss-type') { readFields(); loadType(e.target.value, true); renderFields(); return; }
+    if (e.target.id === 'ss-type') { readFields(); loadType(e.target.value, true); setKeyLink($('#ss-key-url'), FK.typeRecipe(D2.type)); renderFields(); return; }
     if (e.target.id === 'ss-vault') { D2.vault = e.target.value; return; }
     if (e.target.classList.contains('fe-masked') || e.target.classList.contains('fe-multi')) { readFields(); renderFields(); }
   });
@@ -2583,57 +2762,166 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     else openTemplates();
   }
 
-  /* ── .env import ── */
-  let envItems = [], envFile = null, envRead = 0, envParsing = false, envStatus = '';
+  /* ── .env import: matched ready connections + ordinary secrets, one confirmation ── */
+  let envItems = [], envConns = [], envFile = null, envRead = 0, envParsing = false, envSaving = false, envStatus = '', envIsErr = false;
+  const envClaimed = () => { const s = new Set(); envConns.forEach(c => { if (c.on) c.variables.forEach(v => s.add(v)); }); return s; };
+  function envConnState(c, vault) {
+    if (FK.conn(c.name)) return { text: 'connection exists', warn: true };
+    if (FK.secret(vault, c.name)) return { text: 'secret exists', warn: true };
+    return { text: 'ready', warn: false };
+  }
+  function updateEnvFoot() {
+    const claimed = envClaimed();
+    const nc = envConns.filter(c => c.on).length;
+    const ns = envItems.filter(it => it.on && !claimed.has(it.key)).length;
+    $('#env-save').disabled = envParsing || envSaving || (!nc && !ns);
+    const note = $('#env-note');
+    if (envStatus) { note.textContent = envStatus; note.classList.toggle('err', envIsErr); return; }
+    const parts = [];
+    if (nc) parts.push(nc + (nc === 1 ? ' connection' : ' connections'));
+    if (ns) parts.push(ns + (ns === 1 ? (envConns.length ? ' secret' : ' api-key secret') : (envConns.length ? ' secrets' : ' api-key secrets')));
+    note.textContent = parts.join(', ');
+    note.classList.remove('err');
+  }
   function renderEnv() {
-    $('#env-found').hidden = !envItems.length; $('#env-save').disabled = envParsing || !envItems.some(i => i.on);
-    $('#env-count').textContent = envItems.length + (envItems.length === 1 ? ' value found' : ' values found');
     const vault = $('#env-vault').value;
-    $('#env-rows').innerHTML = envItems.map((it, i) => '<label class="env-row"><input type="checkbox" data-env="' + i + '"' + (it.on ? ' checked' : '') + '><span class="k">' + E(it.key) + '</span><input class="input" data-env-name="' + i + '" value="' + E(it.name) + '" aria-label="Secret name" spellcheck="false"><span class="v">' + (FK.secret(vault, it.name) ? 'replaces' : it.len + ' chars') + '</span></label>').join('');
-    const n = envItems.filter(i => i.on).length; $('#env-note').textContent = envStatus || (n ? n + (n === 1 ? ' api-key secret' : ' api-key secrets') : '');
+    const claimed = envClaimed();
+    const other = envItems.map((it, i) => ({ it, i })).filter(({ it }) => !claimed.has(it.key));
+    $('#env-conns-found').hidden = !envConns.length;
+    $('#env-conns-count').textContent = envConns.length + (envConns.length === 1 ? ' ready connection' : ' ready connections');
+    $('#env-conn-rows').innerHTML = envConns.map((c, i) => {
+      const st = envConnState(c, vault);
+      const sub = c.variables.join(', ') + ' · ' + FK.hostOf(c.origin);
+      return '<div class="env-conn-row"><input type="checkbox" id="env-conn-cb-' + i + '" data-env-conn="' + i + '" aria-label="Import ' + E(c.service) + ' connection"' + (c.on ? ' checked' : '') + '><label class="svc" for="env-conn-cb-' + i + '"><b>' + E(c.service) + '</b><span class="sub" title="' + E(sub) + '">' + E(sub) + '</span></label><input class="input" data-env-conn-name="' + i + '" value="' + E(c.name) + '" aria-label="Connection name for ' + E(c.service) + '" spellcheck="false"><span class="v' + (st.warn ? ' warn' : '') + '">' + E(st.text) + '</span></div>';
+    }).join('');
+    $('#env-found').hidden = !other.length;
+    $('#env-count').textContent = envConns.length
+      ? other.length + (other.length === 1 ? ' other secret' : ' other secrets')
+      : other.length + (other.length === 1 ? ' value found' : ' values found');
+    $('#env-rows').innerHTML = other.map(({ it, i }) => '<label class="env-row"><input type="checkbox" data-env="' + i + '"' + (it.on ? ' checked' : '') + '><span class="k">' + E(it.key) + '</span><input class="input" data-env-name="' + i + '" value="' + E(it.name) + '" aria-label="Secret name" spellcheck="false"><span class="v">' + (FK.secret(vault, it.name) ? 'replaces' : it.len + ' chars') + '</span></label>').join('');
+    updateEnvFoot();
   }
   async function parseEnvText(text, read) {
     const vault = $('#env-vault').value;
-    envParsing = true; envItems = []; envStatus = text ? 'Reading values…' : ''; renderEnv();
+    envParsing = true; envItems = []; envConns = []; envStatus = text ? 'Reading values…' : ''; envIsErr = false; renderEnv();
     if (!text) { envParsing = false; renderEnv(); return; }
     try {
       const result = await FK.api('/api/secret/parse-env', { vault, text });
       if (read !== envRead || !$('#env-sheet').open || vault !== $('#env-vault').value || !FK.unlockedSet.has(vault)) return;
       envItems = Object.entries((result && result.secrets) || {}).filter(([, value]) => typeof value === 'string' && value.length > 0).map(([key, value]) => ({ key, name: key.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''), value, len: value.length, on: true }));
-      envStatus = '';
+      const rawConns = Array.isArray(result && result.connections) ? result.connections : [];
+      envConns = rawConns.map(m => {
+        const collides = !!(FK.conn(m.name) || FK.secret(vault, m.name));
+        // A colliding connection starts unticked, and its variables start unticked in Other secrets so importing other entries never stores duplicates or overwrites existing records.
+        if (collides) envItems.forEach(it => { if ((m.variables || []).includes(it.key)) it.on = false; });
+        return { recipe: m.recipe, service: m.service, origin: m.origin, name: m.name, fields: m.fields || {}, variables: (m.variables || []).slice(), on: !collides };
+      });
+      envStatus = ''; envIsErr = false;
     } catch (error) {
       if (read !== envRead || !$('#env-sheet').open || vault !== $('#env-vault').value) return;
-      envItems = []; envStatus = error.message || 'Could not read these values.';
+      envItems = []; envConns = []; envStatus = error.message || 'Could not read these values.'; envIsErr = true;
     }
     if (read !== envRead) return;
     envParsing = false; renderEnv();
   }
-  function openEnv(vault) { refreshDatalists(); envRead++; envItems = []; envFile = null; envParsing = false; envStatus = ''; $('#env-trash-wrap').hidden = true; $('#env-text').value = ''; $('#env-file').value = ''; $('#env-vault').innerHTML = vaultOptions(vault || (unlockedVaults()[0] || {}).name); $('#env-drop').firstChild.textContent = 'Drop a .env file here, '; renderEnv(); FK.openDialog('#env-sheet'); }
+  function openEnv(vault) { refreshDatalists(); envRead++; envItems = []; envConns = []; envFile = null; envParsing = false; envSaving = false; envStatus = ''; envIsErr = false; $('#env-trash-wrap').hidden = true; $('#env-text').value = ''; $('#env-file').value = ''; $('#env-vault').innerHTML = vaultOptions(vault || (unlockedVaults()[0] || {}).name); $('#env-drop').firstChild.textContent = 'Drop a .env file here, '; renderEnv(); FK.openDialog('#env-sheet'); }
   $('#env-text').addEventListener('input', e => { envFile = null; $('#env-file').value = ''; $('#env-trash-wrap').hidden = true; $('#env-drop').firstChild.textContent = 'Drop a .env file here, '; const read = ++envRead; void parseEnvText(e.target.value, read); });
   $('#env-vault').addEventListener('change', () => { const read = ++envRead; void parseEnvText($('#env-text').value, read); });
-  $('#env-file').addEventListener('change', e => { const file = e.target.files[0]; if (!file) return; const read = ++envRead; envParsing = true; envItems = []; envStatus = 'Reading file…'; renderEnv(); const rd = new FileReader(); rd.onload = () => { if (read !== envRead || !$('#env-sheet').open || !FK.unlockedSet.has($('#env-vault').value)) return; $('#env-text').value = rd.result; envFile = file; $('#env-trash-wrap').hidden = !FK.app; $('#env-drop').firstChild.textContent = file.name + ' · '; void parseEnvText(rd.result, read); }; rd.onerror = () => { if (read !== envRead || !$('#env-sheet').open) return; envParsing = false; envStatus = 'Could not read this file.'; renderEnv(); }; rd.readAsText(file); });
+  $('#env-file').addEventListener('change', e => { const file = e.target.files[0]; if (!file) return; const read = ++envRead; envParsing = true; envItems = []; envConns = []; envStatus = 'Reading file…'; envIsErr = false; renderEnv(); const rd = new FileReader(); rd.onload = () => { if (read !== envRead || !$('#env-sheet').open || !FK.unlockedSet.has($('#env-vault').value)) return; $('#env-text').value = rd.result; envFile = file; $('#env-trash-wrap').hidden = !FK.app; $('#env-drop').firstChild.textContent = file.name + ' · '; void parseEnvText(rd.result, read); }; rd.onerror = () => { if (read !== envRead || !$('#env-sheet').open) return; envParsing = false; envStatus = 'Could not read this file.'; envIsErr = true; renderEnv(); }; rd.readAsText(file); });
   $('#env-drop').addEventListener('dragover', e => e.preventDefault());
   $('#env-drop').addEventListener('drop', e => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) { const dt = new DataTransfer(); dt.items.add(file); $('#env-file').files = dt.files; $('#env-file').dispatchEvent(new Event('change')); } });
-  $('#env-rows').addEventListener('input', e => { const i = e.target.dataset.envName; if (i != null) { envItems[i].name = e.target.value.trim(); $('#env-save').disabled = envParsing || !envItems.some(x => x.on); } });
-  $('#env-rows').addEventListener('change', e => { const i = e.target.dataset.env; if (i != null) { envItems[i].on = e.target.checked; renderEnv(); } });
+  $('#env-conn-rows').addEventListener('input', e => {
+    const i = e.target.dataset.envConnName; if (i == null) return;
+    const c = envConns[Number(i)]; if (!c) return;
+    c.name = e.target.value.trim(); envStatus = ''; envIsErr = false;
+    const st = envConnState(c, $('#env-vault').value);
+    const badge = e.target.closest('.env-conn-row') && e.target.closest('.env-conn-row').querySelector('.v');
+    if (badge) { badge.textContent = st.text; badge.classList.toggle('warn', st.warn); }
+    updateEnvFoot();
+  });
+  $('#env-conn-rows').addEventListener('change', e => { const i = e.target.dataset.envConn; if (i != null) { envConns[Number(i)].on = e.target.checked; envStatus = ''; envIsErr = false; renderEnv(); } });
+  $('#env-rows').addEventListener('input', e => {
+    const i = e.target.dataset.envName; if (i == null) return;
+    const it = envItems[Number(i)]; if (!it) return;
+    it.name = e.target.value.trim(); envStatus = ''; envIsErr = false;
+    const badge = e.target.closest('.env-row') && e.target.closest('.env-row').querySelector('.v');
+    if (badge) badge.textContent = FK.secret($('#env-vault').value, it.name) ? 'replaces' : it.len + ' chars';
+    updateEnvFoot();
+  });
+  $('#env-rows').addEventListener('change', e => { const i = e.target.dataset.env; if (i != null) { envItems[Number(i)].on = e.target.checked; envStatus = ''; envIsErr = false; renderEnv(); } });
   function saveEnv() {
-    if (envParsing) return;
-    const vault = $('#env-vault').value; const items = envItems.filter(i => i.on); const badName = items.find(i => nameError(i.name));
-    if (badName) { $('#env-note').textContent = badName.key + ': ' + nameError(badName.name); return; }
-    if (!items.length) return; if (items.length > 64) { $('#env-note').textContent = 'At most 64 values at a time.'; return; }
-    const names = new Set();
-    for (const item of items) { if (names.has(item.name)) { $('#env-note').textContent = 'Duplicate secret name ' + item.name + '. Rename one or deselect it.'; return; } names.add(item.name); }
+    if (envParsing || envSaving) return;
+    const failEnv = msg => { envStatus = msg; envIsErr = true; updateEnvFoot(); };
+    const vault = $('#env-vault').value;
+    const conns = envConns.filter(c => c.on);
+    const claimed = envClaimed();
+    const items = envItems.filter(it => it.on && !claimed.has(it.key));
+    if (!conns.length && !items.length) return;
+    if (conns.length + items.length > 64) return failEnv('At most 64 items at a time.');
+
+    const byKey = new Map(envItems.map(it => [it.key, it.value]));
+    const connNames = new Set(), secretNames = new Set();
+    const connectionsPayload = [];
+    for (const c of conns) {
+      const ni = nameError(c.name); if (ni) return failEnv(c.service + ': ' + ni);
+      if (connNames.has(c.name)) return failEnv('Duplicate connection name ' + c.name + '. Rename one or untick it.');
+      if (FK.conn(c.name)) return failEnv('Connection ' + c.name + ' already exists. Rename or untick it.');
+      if (FK.secret(vault, c.name)) return failEnv('Secret ' + c.name + ' already exists in ' + vault + '. Rename the connection or untick it.');
+      const values = {};
+      for (const [fid, varName] of Object.entries(c.fields)) {
+        const val = byKey.get(varName);
+        if (!val) return failEnv(c.service + ': missing value for ' + varName + '.');
+        if (bytes(val) > MAX_VALUE_BYTES) return failEnv(c.service + ': values are limited to 64 KiB.');
+        values[fid] = val;
+      }
+      connNames.add(c.name);
+      secretNames.add(c.name);
+      connectionsPayload.push({ recipe: c.recipe, name: c.name, values });
+    }
+    for (const item of items) {
+      const ni = nameError(item.name); if (ni) return failEnv(item.key + ': ' + ni);
+      if (bytes(item.value) > MAX_VALUE_BYTES) return failEnv(item.key + ': values are limited to 64 KiB.');
+      if (secretNames.has(item.name)) return failEnv('Duplicate secret name ' + item.name + '. Rename one or deselect it.');
+      secretNames.add(item.name);
+    }
+
     const secrets = {}; items.forEach(i => { secrets[i.name] = i.value; });
     const trash = !$('#env-trash-wrap').hidden && $('#env-trash').checked && envFile;
-    // A failed import shows in the sheet, which keeps its rows; success closes it and confirms as before.
+    const fileToTrash = envFile;
+    const read = envRead;
+    const body = connectionsPayload.length ? { vault, secrets, connections: connectionsPayload } : { vault, secrets };
+    // A failed import shows in the sheet, which keeps its rows and never trashes the source file.
     void (async () => {
-      $('#env-note').textContent = '';
-      try { await FK.api('/api/secret/import-env', { vault, secrets }); }
-      catch (error) { if ($('#env-sheet').open) $('#env-note').textContent = 'Not imported: ' + clean(error.message) + '.'; return; }
+      envSaving = true; envStatus = ''; envIsErr = false; $('#env-sheet .sheet-body').inert = true; updateEnvFoot();
+      try { await FK.api('/api/secret/import-env', body); }
+      catch (error) {
+        envSaving = false; $('#env-sheet .sheet-body').inert = false;
+        if (read !== envRead) return;
+        if ($('#env-sheet').open) failEnv('Not imported: ' + clean(error.message) + '.');
+        return;
+      }
+      envSaving = false; $('#env-sheet .sheet-body').inert = false;
+      if (read !== envRead) { void FK.load().catch(() => { }); return; }
       let moved = true;
-      if (trash && window.desktop.pathForFile) { try { const path = window.desktop.pathForFile(envFile); if (path) await window.desktop.trashPath(path); } catch (e) { moved = false; } }
+      if (trash && fileToTrash && window.desktop && window.desktop.pathForFile) {
+        try { const path = window.desktop.pathForFile(fileToTrash); if (path) await window.desktop.trashPath(path); } catch (e) { moved = false; }
+      }
       $('#env-sheet').close();
-      await FK.did(async () => { }, items.length + (items.length === 1 ? ' secret' : ' secrets') + ' imported', moved ? '' : 'The file was not moved to the Trash.', { view: 'secrets', vault });
+      const parts = [];
+      if (conns.length) parts.push(conns.length + (conns.length === 1 ? ' connection' : ' connections'));
+      if (items.length) parts.push(items.length + (items.length === 1 ? ' secret' : ' secrets'));
+      const hint = conns.length ? { select: conns[0].name, vault } : { view: 'secrets', vault };
+      await FK.did(async () => { }, parts.join(', ') + ' imported', moved ? '' : 'The file was not moved to the Trash.', hint);
+      if (conns.length) {
+        const failed = [];
+        for (const entry of conns) {
+          const saved = FK.conn(entry.name);
+          if (!saved || !FK.testable(saved)) continue;
+          const r = await FK.testConn(saved.name);
+          if (!(r.status >= 200 && r.status < 300)) failed.push(saved.name + ': ' + (r.status ? 'HTTP ' + r.status : r.code));
+        }
+        if (failed.length && conns.length > 1) FK.toast(failed.join(' · '), 'Connection test');
+      }
     })();
   }
 
@@ -2997,6 +3285,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     if (n === 'cs-signin') void startConsent();
     if (n === 'cs-templates') openTemplates();
     if (n === 'oauth-release' && el.dataset.attempt) void releaseAttempt(el.dataset.attempt).then(() => FK.load()).catch(() => { });
+    if ((n === 'request-add' || n === 'request-dismiss') && el.dataset.request) endRequest(el.dataset.request, n === 'request-add');
     if (n === 'ss-create-conn') createConnFromSecret();
     if (n === 'cs-add-binding') { readConfig(); readSlots(); D.bindings = D.bindings.concat([{ in: 'header', name: '', prefix: '', vault: D.vault, secret: '', value: '' }]).slice(0, 16); renderTypeParts(); }
     if (n === 'cs-rm-binding') { readConfig(); readSlots(); const i = Number(el.closest('.bind').dataset.bind); D.bindings = D.bindings.filter((b, x) => x !== i); renderTypeParts(); }
@@ -3016,9 +3305,9 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     const dialog = $('#' + id);
     FK.clearDraftFields(dialog);
     // A closed or locked editor stops watching its sign-in; the runtime itself aborts an attempt on lock.
-    if (id === 'conn-sheet') { D = null; stopWatching(); $('#cs-slots').replaceChildren(); $('#cs-fields').replaceChildren(); $('#cs-origin').readOnly = false; $('#cs-name').readOnly = false; $$('#conn-sheet [inert]').forEach(el => { el.inert = false; }); showMsg('', ''); }
-    if (id === 'secret-sheet') { D2 = null; $('#ss-fields').replaceChildren(); showSaved(false); err('#ss-save-err', ''); $('#ss-save').disabled = false; }
-    if (id === 'env-sheet') { envRead++; envItems = []; envFile = null; envParsing = false; envStatus = ''; $('#env-rows').replaceChildren(); }
+    if (id === 'conn-sheet') { D = null; stopWatching(); $('#cs-slots').replaceChildren(); $('#cs-fields').replaceChildren(); $('#cs-origin').readOnly = false; $('#cs-name').readOnly = false; setKeyLink($('#cs-key-url'), null); $$('#conn-sheet [inert]').forEach(el => { el.inert = false; }); showMsg('', ''); }
+    if (id === 'secret-sheet') { D2 = null; $('#ss-fields').replaceChildren(); setKeyLink($('#ss-key-url'), null); showSaved(false); err('#ss-save-err', ''); $('#ss-save').disabled = false; }
+    if (id === 'env-sheet') { envRead++; envItems = []; envConns = []; envFile = null; envParsing = false; envSaving = false; envStatus = ''; envIsErr = false; $('#env-sheet .sheet-body').inert = false; $('#env-conn-rows').replaceChildren(); $('#env-rows').replaceChildren(); $('#env-conns-found').hidden = true; $('#env-found').hidden = true; }
   }
   ['conn-sheet', 'secret-sheet', 'env-sheet', 'json-sheet', 'unlock-vault'].forEach(id => { const dialog = $('#' + id); if (dialog) dialog.addEventListener('close', () => clearEditor(id)); });
   document.addEventListener('fk:vaults-locked', e => {
@@ -3144,10 +3433,10 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     return '<div class="req-row"><span class="req-who">Test</span><span>' + text + '</span></div>';
   }
   function renderDetail() {
-    const signIn = '<div id="oauth-alert">' + FK.oauthAlertHTML() + '</div>';
-    const c = FK.conn(S.sel); if (!c) { detail.innerHTML = signIn + '<div class="empty">' + FK.icon('link') + '<b>' + (FK.connections.length ? 'No connection selected' : 'Use your credentials with an agent') + '</b>' + (!FK.connections.length ? '<span>Add a connection, then set up your agent integration.</span><button type="button" class="btn" data-action="agent-integrations">Agent integrations…</button>' : '') + '</div>'; FK.hydrateIcons(detail); return; }
+    const notices = '<div id="oauth-alert">' + FK.oauthAlertHTML() + '</div>' + FK.requestAlertHTML();
+    const c = FK.conn(S.sel); if (!c) { detail.innerHTML = notices + '<div class="empty">' + FK.icon('link') + '<b>' + (FK.connections.length ? 'No connection selected' : 'Use your credentials with an agent') + '</b>' + (!FK.connections.length ? '<span>Add a connection, then set up your agent integration.</span><button type="button" class="btn" data-action="agent-integrations">Agent integrations…</button>' : '') + '</div>'; FK.hydrateIcons(detail); return; }
     const flags = FK.flags(c), slots = FK.slots(c), lockedRequired = requiredLocked(c), evs = FK.events.filter(e => e.conn === c.name).slice(0, 5);
-    let h = signIn + '<div class="detail-head">' + FK.tile(c, 'lg') + '<div class="detail-head-text"><h1>' + E(c.name) + '</h1><div class="url">' + E(c.origin.replace('https://', '')) + ' · ' + E(FK.authLabel(c)) + '</div></div><div class="actions"><button type="button" class="btn" data-action="edit">Edit</button><button type="button" class="btn btn-icon" data-context-open="#ctx-conn" aria-label="More actions"><i data-icon="more"></i></button></div></div>';
+    let h = notices + '<div class="detail-head">' + FK.tile(c, 'lg') + '<div class="detail-head-text"><h1>' + E(c.name) + '</h1><div class="url">' + E(c.origin.replace('https://', '')) + ' · ' + E(FK.authLabel(c)) + '</div></div><div class="actions"><button type="button" class="btn" data-action="edit">Edit</button><button type="button" class="btn btn-icon" data-context-open="#ctx-conn" aria-label="More actions"><i data-icon="more"></i></button></div></div>';
     h += '<div class="status-line">' + statusLine(c) + '</div>';
     if (lockedRequired.length) h += '<div class="alert alert-critical"><i data-icon="shieldwarn"></i><div><b>' + (lockedRequired.length === 1 ? 'Vault ' + E(lockedRequired[0]) + ' is locked.' : 'Required vaults are locked.') + '</b> Unlock ' + (lockedRequired.length === 1 ? 'it' : 'them') + ' to use this connection.</div><div class="alert-actions"><button type="button" class="btn btn-sm" data-action="unlock-required">' + (lockedRequired.length === 1 ? 'Unlock vault' : 'Unlock required vaults…') + '</button></div></div>';
     flags.filter(f => f.id !== 'locked').forEach(f => { const dv = f.slot ? f.slot.ref.vault : ''; const sv = f.slot ? f.slot.ref.secret : ''; h += '<div class="alert alert-' + (f.sev === 'critical' ? 'critical' : 'warning') + '"><i data-icon="' + (f.sev === 'critical' ? 'shieldwarn' : 'warn') + '"></i><div><b>' + E(f.label) + '.</b> ' + E(f.text) + '</div><div class="alert-actions"><button type="button" class="btn btn-sm" data-action="flag-' + f.id + '" data-vault="' + E(dv) + '" data-secret="' + E(sv) + '">' + f.action + '</button></div></div>'; });
@@ -3186,7 +3475,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     h += '<div class="table-note">Stored values stay hidden. Leave an existing field empty to keep its value when editing.</div>';
     if (locked.length) h += '<div class="table-note"><span>Locked vaults</span>' + locked.map(v => '<button type="button" class="btn btn-sm" data-vault-unlock="' + E(v.name) + '">' + FK.icon('unlock') + 'Unlock ' + E(v.name) + '</button>').join('') + '</div>';
     if (missing.length) h += '<div class="table-note"><span>Vault files missing</span>' + missing.map(v => '<button type="button" class="btn btn-sm" data-locate-vault="' + E(v.name) + '">Locate ' + E(v.name) + '…</button>').join('') + '</div>';
-    main.innerHTML = '<div id="oauth-alert">' + FK.oauthAlertHTML() + '</div>' + h; FK.hydrateIcons(main);
+    main.innerHTML = '<div id="oauth-alert">' + FK.oauthAlertHTML() + '</div>' + FK.requestAlertHTML() + h; FK.hydrateIcons(main);
   }
 
   function renderActivity() {
@@ -3195,7 +3484,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     h += '<div class="between" style="margin-bottom:12px"><div class="seg" id="act-seg">' + [['all', 'All'], ['success', 'Completed'], ['denied', 'Denied'], ['blocked', 'Blocked'], ['failed', 'Failed']].map(o => '<button type="button" class="' + (S.act === o[0] ? 'active' : '') + '" data-act="' + o[0] + '">' + o[1] + '</button>').join('') + '</div><select class="select" id="act-conn" style="width:auto;min-width:180px" aria-label="Connection"><option value="">All connections</option>' + FK.connections.map(c => '<option' + (S.actConn === c.name ? ' selected' : '') + '>' + E(c.name) + '</option>').join('') + '</select></div>';
     h += '<div class="group" style="overflow:visible"><table class="grid"><thead><tr><th style="width:172px">Time</th><th>Connection</th><th style="width:110px">Outcome</th><th style="width:190px">Code</th><th style="width:120px">Session</th></tr></thead><tbody>' + (evs.map(e => '<tr class="item"><td class="c-used">' + FK.day(e.t) + ' ' + FK.clock(e.t) + '</td><td class="c-name"><div class="cell">' + FK.tile(FK.conn(e.conn) || { name: e.conn }, 'sm') + '<button type="button" class="link-btn" style="color:var(--fg)" data-goto="' + E(e.conn) + '">' + E(e.conn) + '</button>' + (e.tool ? ' <span class="muted" style="font-size:12px">' + (e.tool === 'invoke_modal_function' ? 'Modal Function' : 'HTTP') + '</span>' : '') + '</div></td><td><span class="pill ' + eventLabel(e)[0] + '">' + E(eventLabel(e)[1]) + '</span></td><td class="c-code">' + E(e.code || '—') + '</td><td class="c-grant c-used">' + E(e.grant) + '</td></tr>').join('') || '<tr><td colspan="5"><div class="empty">' + FK.icon('pulse') + '<b>No matching requests</b></div></td></tr>') + '</tbody></table></div>';
     h += '<div class="table-note"><span class="grow" style="flex:1"></span><span class="mono">' + E(FK.state.logPath || '') + '</span><button type="button" class="btn btn-sm" data-action="clear-log">Clear…</button></div>';
-    main.innerHTML = '<div id="oauth-alert">' + FK.oauthAlertHTML() + '</div>' + h; FK.hydrateIcons(main);
+    main.innerHTML = '<div id="oauth-alert">' + FK.oauthAlertHTML() + '</div>' + FK.requestAlertHTML() + h; FK.hydrateIcons(main);
   }
 
   FK.renderVault = function () {
@@ -3470,7 +3759,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
   }
   async function restoreSetup() {
     err('#restore-err', '');
-    if (!FK.app || !window.desktop.chooseSetupFolder) { err('#restore-err', 'Restore setup is available in the BlindDrop Mac app.'); return; }
+    if (!FK.app || !window.desktop.chooseSetupFolder) { err('#restore-err', 'Restore setup is available in the ' + FK.appLabel + '.'); return; }
     const path = await window.desktop.chooseSetupFolder('restore');
     if (!path) return;
     try { await FK.api('/api/setup/restore', { path }); await FK.load(); FK.go(); FK.toast('Setup restored', 'Unlock each vault with its own passphrase'); }
@@ -3510,16 +3799,23 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
   const UNLOCK_FAILURES = {
     'touch-id-failed': 'Touch ID was not confirmed, so the vault still unlocks as before.',
     'touch-id-unavailable': 'Touch ID is not available on this Mac.',
-    'encryption-unavailable': 'Touch ID and Without asking need the macOS Keychain, which is not available.',
+    'encryption-unavailable': FK.isMac
+      ? 'Touch ID and Without asking need the macOS Keychain, which is not available.'
+      : FK.platform === 'win32'
+      ? 'Without asking needs Windows credential encryption, which is not available.'
+      : 'Without asking needs a system keyring, which is not available.',
     failed: 'The unlock choice could not be saved.'
   };
-  let integrations = null, integrationsLoading = false, integrationsLoaded = false, managingHost = null, managingAction = null;
+  let integrations = null, integrationsLoading = false, integrationsLoaded = false, integrationsError = '', managingHost = null, managingAction = null;
   const integrationErrors = {};
+  /* The agent apps the app sets up, in display order (getIntegrations `hosts`); each status sits under its id. */
+  const integrationHosts = () => (integrations && Array.isArray(integrations.hosts) ? integrations.hosts : [])
+    .filter(h => h && typeof h.id === 'string' && integrations[h.id]);
 
   function integrationHTML(host) {
-    if (!FK.app) return '<span class="desc">Manage this integration from Settings in the BlindDrop Mac app.</span>';
-    if (integrationsLoading && !integrations) return '<span class="desc">Checking integration…</span>';
-    if (!integrations || !integrations[host]) return '<span class="desc">Integration status is unavailable.</span>';
+    if (!FK.app) return '<span class="desc">Manage agent app integrations from Settings in the ' + E(FK.appLabel) + '.</span>';
+    if (integrationsLoading && !integrations) return '<span class="desc">Checking integrations…</span>';
+    if (!host || !integrations || !integrations[host]) return '<span class="desc">Integration status is unavailable.</span>' + (integrationsError ? '<span class="err form-error">' + E(integrationsError) + '</span>' : '');
     const s = integrations[host], busy = integrationsLoading || !!managingHost;
     const state = managingHost === host ? ({ install: 'Installing…', update: 'Updating…', remove: 'Removing…' }[managingAction]) : s.state === 'unavailable' ? (s.hostAvailable ? 'Status unavailable' : 'Host not found') : s.state === 'not-installed' ? 'Not installed' : s.state === 'update-available' ? 'Update available' : 'Configured';
     const version = s.installedVersion ? ' · ' + E(s.installedVersion) : '';
@@ -3531,36 +3827,60 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       + '<span class="desc">' + E(s.guidance || '') + '</span>'
       + (integrationErrors[host] ? '<span class="err form-error">' + E(integrationErrors[host]) + '</span>' : '');
   }
+  /* The stdio MCP server entry the app itself installs (getIntegrations `manual`), as a standard `mcpServers` block for
+     an agent app the app does not set up. */
+  function manualSettings() {
+    const m = integrations && integrations.manual;
+    if (!m || typeof m.name !== 'string' || !m.name || typeof m.command !== 'string' || !m.command) return '';
+    const server = { command: m.command, args: Array.isArray(m.args) ? m.args : [] };
+    if (m.env && typeof m.env === 'object' && Object.keys(m.env).length) server.env = m.env;
+    return JSON.stringify({ mcpServers: { [m.name]: server } }, null, 2);
+  }
+  function manualHTML() {
+    if (integrationsLoading && !integrations) return '<span class="desc">Checking integrations…</span>';
+    const text = manualSettings();
+    if (!text) return '<span class="desc">MCP settings are unavailable.</span>';
+    return '<div class="opt"><button type="button" class="btn btn-sm" data-action="copy-mcp-settings"><i data-icon="copy"></i>Copy MCP settings</button></div>'
+      + '<span class="desc">Paste into the MCP settings of an agent app not listed above.</span><pre class="mcp-settings mono">' + E(text) + '</pre>';
+  }
   function renderIntegrations() {
-    $('#integration-claude').innerHTML = integrationHTML('claude');
-    $('#integration-codex').innerHTML = integrationHTML('codex');
+    const hosts = FK.app ? integrationHosts() : [];
+    $('#integration-rows').innerHTML = hosts.length
+      ? hosts.map(h => '<div class="pref-row"><span class="lbl">' + E(h.name || h.id) + '</span><div class="opts">' + integrationHTML(h.id) + '</div></div>').join('')
+      : '<div class="pref-row"><span class="lbl">Agent apps</span><div class="opts">' + integrationHTML(null) + '</div></div>';
+    $('#integration-manual').innerHTML = manualHTML();
+    FK.hydrateIcons($('#integration-manual'));
   }
   async function loadIntegrations(force) {
     if (!FK.app || integrationsLoading || managingHost || (integrationsLoaded && !force)) return;
     integrationsLoading = true; renderIntegrations();
-    try { integrations = await window.desktop.getIntegrations(); delete integrationErrors.claude; delete integrationErrors.codex; }
-    catch (error) { integrations = null; integrationErrors.claude = integrationErrors.codex = error.message || 'Could not read integration status.'; }
+    try { integrations = await window.desktop.getIntegrations(); integrationsError = ''; Object.keys(integrationErrors).forEach(host => { delete integrationErrors[host]; }); }
+    catch (error) { integrations = null; integrationsError = error.message || 'Could not read integration status.'; }
     integrationsLoading = false; integrationsLoaded = true; renderIntegrations();
   }
   async function manageIntegration(host, action) {
     if (!FK.app || !window.desktop.manageIntegration || integrationsLoading || managingHost) return;
     managingHost = host; managingAction = action; delete integrationErrors[host]; renderIntegrations();
+    let failure = '';
     try {
       const result = await window.desktop.manageIntegration({ host, action });
       if (result && result.status) {
         integrations = integrations || {};
         integrations[host] = result.status;
       }
-      if (!result || !result.ok) integrationErrors[host] = result && result.error ? result.error.message : 'The integration could not be changed.';
+      if (!result || !result.ok) failure = result && result.error ? result.error.message : 'The integration could not be changed.';
       else FK.toast(action === 'remove' ? 'Integration removed' : action === 'update' ? 'Integration updated' : 'Integration installed');
-    } catch (error) { integrationErrors[host] = error.message || 'The integration could not be changed.'; }
-    managingHost = null; managingAction = null; renderIntegrations();
+    } catch (error) { failure = error.message || 'The integration could not be changed.'; }
+    managingHost = null; managingAction = null;
+    /* One host's status can follow another's (Grok Build uses Claude Code's integration), so every row is read again. */
+    await loadIntegrations(true);
+    if (failure) { integrationErrors[host] = failure; renderIntegrations(); }
   }
 
   async function loadUnlockAvailability() {
     if (!FK.app || !window.desktop.unlockAvailability) return;
     try { unlockAvailability = await window.desktop.unlockAvailability(); }
-    catch (error) { unlockAvailability = { touchId: false }; }
+    catch (error) { unlockAvailability = { touchId: false, encryption: FK.isMac ? null : false }; }
     renderVaults();
   }
   async function writeUnlockMode(mode) {
@@ -3606,7 +3926,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       const st = v.unlocked ? 'Unlocked' : v.exists ? 'Locked' : v.registered ? 'File missing' : 'Not created';
       const acts = [];
       if (v.registered && !v.exists) acts.push('<button type="button" class="btn btn-sm" data-locate-vault="' + E(v.name) + '">Locate file…</button>');
-      if (FK.app) acts.push('<button type="button" class="btn btn-sm" data-reveal-path="' + E(v.path) + '">Reveal in Finder</button>');
+      if (FK.app) acts.push('<button type="button" class="btn btn-sm" data-reveal-path="' + E(v.path) + '">' + E(FK.revealLabel) + '</button>');
       if (v.unlocked) { acts.push('<button type="button" class="btn btn-sm" data-vault-lock="' + E(v.name) + '">Lock</button>'); acts.push('<button type="button" class="btn btn-sm" data-set-pp="' + E(v.name) + '">Change passphrase…</button>'); acts.push((FK.app ? '' : '<input class="input mono" data-backup-path="' + E(v.name) + '" value="' + E(v.path + '.backup') + '" aria-label="Export file for ' + E(v.name) + '" style="width:100%">') + '<button type="button" class="btn btn-sm" data-backup="' + E(v.name) + '">Export encrypted vault…</button>'); }
       else if (v.exists) acts.push('<button type="button" class="btn btn-sm" data-vault-unlock="' + E(v.name) + '">Unlock…</button>');
       if (v.name !== 'default') acts.push('<button type="button" class="btn btn-sm btn-danger" data-remove-vault="' + E(v.name) + '">Remove</button>');
@@ -3618,7 +3938,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     const effective = policy || { idleLockMinutes: Number(FK.settings.idleLockMinutes) || 0, lockOnSleep: !!FK.settings.lockOnSleep, lockOnScreenLock: !!FK.settings.lockOnScreenLock };
     const stays = [];
     if (!effective.lockOnSleep) stays.push('sleep');
-    if (!effective.lockOnScreenLock) stays.push('screen lock');
+    if (FK.hasScreenLock && !effective.lockOnScreenLock) stays.push('screen lock');
     if (!effective.idleLockMinutes) stays.push('inactivity');
     /* Automatic locking does not apply to a Without asking vault: the next agent call would reopen it. */
     const exempt = (FK.vaults.find(v => v.name === policyVault) || {}).unlock === 'without-asking';
@@ -3627,24 +3947,30 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       ? (stays.length ? 'Stays unlocked through ' + stays.join(', ') + ' until another lock action.' : 'Locks for every enabled app event.')
       : 'Uses the app defaults in Security.';
     const disabled = policySaving ? ' disabled' : '';
-    const policyEditor = FK.app && policyVault ? '<div class="pref-sep"></div><div class="pref-row"><span class="lbl">Automatic locking</span><div class="opts vault-policy"><div class="opt"><select class="select" id="vault-policy-vault" aria-label="Vault"' + disabled + '>' + policyVaults.map(v => '<option value="' + E(v.name) + '"' + (v.name === policyVault ? ' selected' : '') + '>' + E(v.name) + '</option>').join('') + '</select><select class="select" id="vault-policy-mode" aria-label="Locking policy"' + disabled + (exempt ? ' hidden' : '') + '><option value="defaults"' + (policy ? '' : ' selected') + '>Use app defaults</option><option value="custom"' + (policy ? ' selected' : '') + '>Custom</option></select></div><div id="vault-policy-custom"' + (policy && !exempt ? '' : ' hidden') + '><label class="opt" for="vault-policy-idle"><span>After</span><select class="select" id="vault-policy-idle" aria-label="Lock vault after inactivity"' + disabled + '><option value="0">Off</option><option value="1">1 minute idle</option><option value="5">5 minutes idle</option><option value="15">15 minutes idle</option><option value="30">30 minutes idle</option><option value="60">1 hour idle</option></select></label><label class="opt"><button type="button" role="switch" aria-checked="' + effective.lockOnSleep + '" data-vault-policy-setting="lockOnSleep"' + disabled + '></button><span>When the Mac sleeps</span></label><label class="opt"><button type="button" role="switch" aria-checked="' + effective.lockOnScreenLock + '" data-vault-policy-setting="lockOnScreenLock"' + disabled + '></button><span>When the screen locks</span></label></div><span class="desc" id="vault-policy-consequence">' + E(consequence) + '</span></div></div>' : '';
+    const screenLockSwitch = FK.hasScreenLock
+      ? '<label class="opt"><button type="button" role="switch" aria-checked="' + effective.lockOnScreenLock + '" data-vault-policy-setting="lockOnScreenLock"' + disabled + '></button><span>When the screen locks</span></label>'
+      : '';
+    const policyEditor = FK.app && policyVault ? '<div class="pref-sep"></div><div class="pref-row"><span class="lbl">Automatic locking</span><div class="opts vault-policy"><div class="opt"><select class="select" id="vault-policy-vault" aria-label="Vault"' + disabled + '>' + policyVaults.map(v => '<option value="' + E(v.name) + '"' + (v.name === policyVault ? ' selected' : '') + '>' + E(v.name) + '</option>').join('') + '</select><select class="select" id="vault-policy-mode" aria-label="Locking policy"' + disabled + (exempt ? ' hidden' : '') + '><option value="defaults"' + (policy ? '' : ' selected') + '>Use app defaults</option><option value="custom"' + (policy ? ' selected' : '') + '>Custom</option></select></div><div id="vault-policy-custom"' + (policy && !exempt ? '' : ' hidden') + '><label class="opt" for="vault-policy-idle"><span>After</span><select class="select" id="vault-policy-idle" aria-label="Lock vault after inactivity"' + disabled + '><option value="0">Off</option><option value="1">1 minute idle</option><option value="5">5 minutes idle</option><option value="15">15 minutes idle</option><option value="30">30 minutes idle</option><option value="60">1 hour idle</option></select></label><label class="opt"><button type="button" role="switch" aria-checked="' + effective.lockOnSleep + '" data-vault-policy-setting="lockOnSleep"' + disabled + '></button><span>' + E(FK.sleepLabel) + '</span></label>' + screenLockSwitch + '</div><span class="desc" id="vault-policy-consequence">' + E(consequence) + '</span></div></div>' : '';
     if (!unlockVault || !policyVaults.some(v => v.name === unlockVault)) unlockVault = (policyVaults[0] || {}).name || null;
     const uv = unlockVault ? FK.vaults.find(v => v.name === unlockVault) : null;
     const unlockMode = unlockSaving || (uv && uv.unlock) || 'passphrase';
     const available = unlockAvailability;
-    let touchOff = !available, quickOff = false, unlockReason = '';
-    /* Keychain availability is checked only when the owner chooses Touch ID or Without asking. */
-    if (unlockMode === 'unreadable') { touchOff = quickOff = true; unlockReason = 'The saved Touch ID and Without asking choices could not be read. Choosing Passphrase resets them for every vault.'; }
-    else if (uv && !uv.unlocked) { touchOff = quickOff = true; unlockReason = 'Unlock this vault to choose Touch ID or Without asking.'; }
-    else if (available && !available.touchId) { touchOff = true; unlockReason = UNLOCK_FAILURES['touch-id-unavailable']; }
+    const showTouchId = FK.isMac || unlockMode === 'touch-id';
+    let touchOff = !FK.isMac || !available, quickOff = false, unlockReason = '';
+    /* On macOS, Keychain availability is checked only when the owner chooses Touch ID or Without asking. */
+    if (unlockMode === 'unreadable') { touchOff = quickOff = true; unlockReason = FK.isMac ? 'The saved Touch ID and Without asking choices could not be read. Choosing Passphrase resets them for every vault.' : 'The saved Without asking choices could not be read. Choosing Passphrase resets them for every vault.'; }
+    else if (uv && !uv.unlocked) { touchOff = quickOff = true; unlockReason = FK.isMac ? 'Unlock this vault to choose Touch ID or Without asking.' : 'Unlock this vault to choose Without asking.'; }
+    else if (!FK.isMac && available && available.encryption === false) { touchOff = quickOff = true; unlockReason = UNLOCK_FAILURES['encryption-unavailable']; }
+    else if (FK.isMac && available && !available.touchId) { touchOff = true; unlockReason = UNLOCK_FAILURES['touch-id-unavailable']; }
     const unlockDescription = unlockReason || UNLOCK_DESCRIPTIONS[unlockMode] || '';
     const unlockDisabled = unlockSaving ? ' disabled' : '';
     const unlockOption = (value, label, off) => '<option value="' + value + '"' + (unlockMode === value ? ' selected' : '') + (off ? ' disabled' : '') + '>' + label + '</option>';
-    const unlockEditor = FK.app && uv ? '<div class="pref-sep"></div><div class="pref-row"><span class="lbl">Unlock</span><div class="opts"><div class="opt"><select class="select" id="vault-unlock-vault" aria-label="Vault"' + unlockDisabled + '>' + policyVaults.map(v => '<option value="' + E(v.name) + '"' + (v.name === unlockVault ? ' selected' : '') + '>' + E(v.name) + '</option>').join('') + '</select><select class="select" id="vault-unlock-mode" aria-label="Unlock with"' + unlockDisabled + '>' + (unlockMode === 'unreadable' ? unlockOption('unreadable', 'Unreadable', true) : '') + unlockOption('passphrase', 'Passphrase', false) + unlockOption('touch-id', 'Touch ID', touchOff) + unlockOption('without-asking', 'Without asking', quickOff) + '</select></div>' + (unlockDescription ? '<span class="desc">' + E(unlockDescription) + '</span>' : '') + '</div></div>' : '';
+    const unlockEditor = FK.app && uv ? '<div class="pref-sep"></div><div class="pref-row"><span class="lbl">Unlock</span><div class="opts"><div class="opt"><select class="select" id="vault-unlock-vault" aria-label="Vault"' + unlockDisabled + '>' + policyVaults.map(v => '<option value="' + E(v.name) + '"' + (v.name === unlockVault ? ' selected' : '') + '>' + E(v.name) + '</option>').join('') + '</select><select class="select" id="vault-unlock-mode" aria-label="Unlock with"' + unlockDisabled + '>' + (unlockMode === 'unreadable' ? unlockOption('unreadable', 'Unreadable', true) : '') + unlockOption('passphrase', 'Passphrase', false) + (showTouchId ? unlockOption('touch-id', 'Touch ID', touchOff) : '') + unlockOption('without-asking', 'Without asking', quickOff) + '</select></div>' + (unlockDescription ? '<span class="desc">' + E(unlockDescription) + '</span>' : '') + '</div></div>' : '';
     const setupAction = FK.app
       ? '<div class="opt"><button type="button" class="btn" id="backup-setup" data-action="settings-backup-setup"><i data-icon="archive"></i>Back up setup…</button></div>'
-      : '<span class="desc">Use the BlindDrop Mac app to choose a backup folder.</span>';
-    $('#vaults-panel').innerHTML = rows + '<div class="pref-row"><span class="lbl"></span><div class="opts"><div class="opt"><button type="button" class="btn" data-action="settings-add-vault"><i data-icon="plus"></i>Add or open a vault…</button></div></div></div>' + policyEditor + unlockEditor + '<div class="pref-sep"></div><div class="pref-row"><span class="lbl">Setup backup</span><div class="opts">' + setupAction + '<span class="desc">Copies every encrypted vault plus connection references, registry, groups and settings. Vaults keep separate passphrases; the other files remain owner-only plaintext metadata. Sessions, Activity and Touch ID or Without asking choices are excluded.</span></div></div><div class="pref-row"><span class="lbl">Last vault export</span><div class="opts"><span class="desc">' + (FK.settings.lastBackupAt ? E(day(FK.settings.lastBackupAt)) : 'Never') + '</span></div></div><div class="pref-sep"></div><div class="pref-row"><span class="lbl">Activity log</span><div class="opts"><div class="mono" style="font-size:12px">' + E(FK.state.logPath || '') + '</div><div class="opt">' + (FK.app ? '<button type="button" class="btn btn-sm" data-reveal-path="' + E(FK.state.logPath || '') + '">Reveal in Finder</button>' : '') + '<button type="button" class="btn btn-sm" data-action="settings-open-activity">Open Activity</button></div></div></div>';
+      : '<span class="desc">Use the ' + E(FK.appLabel) + ' to choose a backup folder.</span>';
+    const quickUnlockLabel = FK.isMac ? 'Touch ID or Without asking' : 'Without asking';
+    $('#vaults-panel').innerHTML = rows + '<div class="pref-row"><span class="lbl"></span><div class="opts"><div class="opt"><button type="button" class="btn" data-action="settings-add-vault"><i data-icon="plus"></i>Add or open a vault…</button></div></div></div>' + policyEditor + unlockEditor + '<div class="pref-sep"></div><div class="pref-row"><span class="lbl">Setup backup</span><div class="opts">' + setupAction + '<span class="desc">Copies every encrypted vault plus connection references, registry, groups and settings. Vaults keep separate passphrases; the other files remain owner-only plaintext metadata. Sessions, Activity and ' + quickUnlockLabel + ' choices are excluded.</span></div></div><div class="pref-row"><span class="lbl">Last vault export</span><div class="opts"><span class="desc">' + (FK.settings.lastBackupAt ? E(day(FK.settings.lastBackupAt)) : 'Never') + '</span></div></div><div class="pref-sep"></div><div class="pref-row"><span class="lbl">Activity log</span><div class="opts"><div class="mono" style="font-size:12px">' + E(FK.state.logPath || '') + '</div><div class="opt">' + (FK.app ? '<button type="button" class="btn btn-sm" data-reveal-path="' + E(FK.state.logPath || '') + '">' + E(FK.revealLabel) + '</button>' : '') + '<button type="button" class="btn btn-sm" data-action="settings-open-activity">Open Activity</button></div></div></div>';
     if ($('#vault-policy-idle')) $('#vault-policy-idle').value = String(effective.idleLockMinutes);
     FK.hydrateIcons($('#vaults-panel'));
   }
@@ -3691,7 +4017,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     catch (error) { FK.toast(error.message); }
   }
   async function backupSetup() {
-    if (!FK.app || !window.desktop.chooseSetupFolder) { FK.toast('Use the BlindDrop Mac app to choose a backup folder.'); return; }
+    if (!FK.app || !window.desktop.chooseSetupFolder) { FK.toast('Use the ' + FK.appLabel + ' to choose a backup folder.'); return; }
     const path = await window.desktop.chooseSetupFolder('backup');
     if (!path) return;
     try { const done = await FK.api('/api/setup/backup', { path }); FK.toast('Setup backup saved', done ? done.vaults + (done.vaults === 1 ? ' vault' : ' vaults') : ''); }
@@ -3721,6 +4047,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     if (FK.mode !== 'settings') return;
     const n = e.detail.name;
     if (n === 'change-pp') return changePassphrase();
+    if (n === 'copy-mcp-settings') { const text = manualSettings(); if (text) void FK.copy(text, 'MCP settings copied'); return; }
     if (n === 'settings-add-vault') { FK.sheets.openVaultSheet('create'); return; }
     if (n === 'settings-backup-setup') return backupSetup();
     if (n === 'settings-open-activity' || n === 'settings-import-json') {
@@ -3737,8 +4064,12 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
 (function () {
   const $ = FK.$, $$ = FK.$$;
   document.body.classList.toggle('app', FK.app);
+  document.body.classList.toggle('darwin', FK.isMac);
   $$('.app-only').forEach(el => { el.hidden = !FK.app; });
+  $$('.mac-only').forEach(el => { el.hidden = !FK.app || !FK.isMac; });
+  $$('.screen-lock-opt').forEach(el => { el.hidden = !FK.hasScreenLock; });
   $$('.browser-only').forEach(el => { el.hidden = FK.app; });
+  const sleepLabel = $('#sleep-label'); if (sleepLabel) sleepLabel.textContent = FK.sleepLabel;
   FK.chrome();
 
   document.addEventListener('fk:action', e => {

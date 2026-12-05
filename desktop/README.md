@@ -1,19 +1,21 @@
-# BlindDrop macOS app
+# BlindDrop desktop app
 
 A thin Electron shell around the BlindDrop owner interface. The app starts the
 same owner server the `blinddrop ui` command starts, in its own main process, and
 shows the same page in a native window. The shell adds no separate secret store
 or archive: the embedded owner server owns vault operations and holds unlocked
 passphrases in memory, exactly as in the browser workflow. The one exception is
-opt-in: a vault set to Touch ID or Without asking keeps its passphrase sealed
-with the app's Keychain key (see The settings file). What the app adds is
-the macOS around it — the window and its
-sizes, the application menu, native file dialogs, Reveal in Finder, Move to
-Trash, Open at login, Touch ID, and locking when the Mac sleeps or the screen locks.
+opt-in: a vault set to Touch ID (macOS) or Without asking keeps its passphrase
+sealed with Electron `safeStorage` (macOS Keychain, Linux system keyring such as
+GNOME Keyring, or Windows DPAPI; see The settings file). What the app
+adds is the native desktop integration around it — the window and its sizes,
+application menu, system tray/menu-bar icon, native file dialogs, file manager
+reveal, Move to Trash, Open at login, Touch ID (macOS), and locking when the
+computer sleeps or the screen locks (macOS and Windows).
 
-For normal use, download the Mac app from the [release page](https://github.com/IluvatarLabs/blinddrop/releases/latest), move it into Applications and open it. No Node, global CLI or PATH setup is needed. Create or open a vault, save a connection from a template, and install the Claude Code/local Codex integration under Settings → Sessions. The prerequisites below apply only to building from source.
+For normal use, download the desktop app from the [release page](https://github.com/IluvatarLabs/blinddrop/releases/latest) (macOS `.zip`, Linux `.deb` or `.zip`, or the experimental Windows `.zip`). No Node, global CLI or PATH setup is needed. Create or open a vault, save a connection from a template, and install the integration for your agent app (Claude Code, local Codex, Grok Build or Gemini CLI) under Settings → Sessions. The prerequisites below apply only to building from source.
 
-The native app targets macOS. Other platforms need their own verification.
+**Platform status:** macOS (`arm64`) is the primary app. Linux (`x86_64`) `.deb` and `.zip` builds are early. The `.deb` has been installed with `apt` and used on one Ubuntu 26.04 desktop (GNOME on Wayland) with the Chromium sandbox on: the window, the tray menu, Without asking through GNOME Keyring, and real Claude Code sessions. Not yet tested on Linux: other distributions, KDE and X11; a login starting the app through Open at login; automatic locking; KWallet, or a keyring that asks for its password; agent apps other than Claude Code; the tray icon as drawn and clicks on it; the `.zip` on a desktop; and the unlock window an agent's call brings up. Started the ordinary way on Ubuntu 26.04, the unpacked `.deb` and the unzipped `.zip` both stop with Chromium's sandbox error. Install the `.deb` on Ubuntu 24.04+: its package sets the root-owned `chrome-sandbox` Chromium expects, which the `.zip` cannot. Windows (`win32-x64`) portable `.zip` builds can be cross-packaged from Linux without Wine but have never been run on Windows; on Windows the app installs only the skill and the MCP server for an agent app (no guard hook) and gives agents no `run --app` command.
 
 ## Prerequisites
 
@@ -28,7 +30,7 @@ The native app targets macOS. Other platforms need their own verification.
   ```
 
   Replace `/usr/local/bin` with whichever directory holds the Node 22 binary.
-- macOS. The build targets the architecture of the machine it runs on.
+- macOS or Linux (`x86_64`) for native builds. On Linux, `@electron-forge/maker-deb` requires `dpkg-deb` and `fakeroot`. To cross-package the portable Windows `win32-x64` `.zip` from Linux (no Wine required), run `npx electron-forge make --platform=win32 --arch=x64`.
 
 ## Build and run
 
@@ -49,25 +51,25 @@ tarball dependency; an ordinary install can retain the previous copy:
 
 ```sh
 npm run vendor
-npm install --force ./vendor/blinddrop-0.6.2.tgz
+npm install --force ./vendor/blinddrop-0.7.0.tgz
 ```
 
-`package-lock.json` is not committed. The only entry under `dependencies` is the
+`package-lock.json` is not committed. One entry under `dependencies` is the
 vendored tarball, and npm records an integrity hash for it; `npm run vendor`
 produces a new tarball on every runtime change, so a committed lock file would
 be stale immediately and `npm ci` could never resolve it, because `vendor/` is
-not committed either. The three build dependencies are pinned to exact versions
-in `package.json` instead.
+not committed either. The other dependency, `update-electron-app`, and the four
+build dependencies are pinned to exact versions in `package.json` instead.
 
 The first `npm start` or `npm run make` downloads the Electron binary (about
 115 MB) into `node_modules/electron/dist`. Electron fetches it on first use
 rather than from an install script, so nothing is downloaded during
 `npm install`.
 
-`npm run package` produces the app bundle at
-`out/BlindDrop-darwin-<arch>/BlindDrop.app`. `npm run make` produces that bundle
-and a zip of it at
-`out/make/zip/darwin/<arch>/BlindDrop-darwin-<arch>-<version>.zip`.
+`npm run package` produces the unpacked app bundle in `out/BlindDrop-<platform>-<arch>/`. `npm run make` produces platform distributables:
+- **macOS:** `out/make/zip/darwin/<arch>/BlindDrop-darwin-<arch>-<version>.zip`
+- **Linux (`x86_64`):** `out/make/deb/x64/blinddrop_<version>_amd64.deb` (recommended on Ubuntu 24.04+ because `apt install` sets root-owned `4755` `chrome-sandbox`, which the unzipped `.zip` lacks; seen on 26.04) and `out/make/zip/linux/x64/BlindDrop-linux-x64-<version>.zip`
+- **Windows (`win32-x64`, cross-built with `npx electron-forge make --platform=win32 --arch=x64`):** `out/make/zip/win32/x64/BlindDrop-win32-x64-<version>.zip` (portable zip; Squirrel/MSIX installers await a Windows host/CI runner)
 
 ### Which archive the app opens
 
@@ -115,20 +117,47 @@ last backup time, and native preferences: Open at login, Show Dock icon,
 Lock when the Mac sleeps, Lock when the screen locks, and the idle-lock timeout.
 
 `<config dir>/quick-unlock.json`, mode 0600, exists only while a vault is set
-to Touch ID or Without asking in Settings → Vaults → Unlock. It holds each such
-vault's passphrase, keyed by vault name and sealed by the app with Electron
-`safeStorage`, whose key the macOS Keychain keeps. The owner server writes and
-deletes it; Back Up Setup leaves it out and Restore Setup deletes it. The
-unsigned app's code identity is Electron's own binary, so macOS releases that
-key to any program running the same unmodified Electron release, and an update
-that changes the Electron release may be asked for Keychain access again; the
-whole app, its agent endpoint included, waits on that dialog.
+to Touch ID (macOS) or Without asking in Settings → Vaults → Unlock. It holds
+each such vault's passphrase, keyed by vault name and sealed by the app with
+Electron `safeStorage` (macOS Keychain, a Linux system keyring such as GNOME
+Keyring, or Windows DPAPI). On Linux, BlindDrop rejects Chromium's
+unencrypted `basic_text` and `unknown` backends and disables Without asking
+when no real system keyring is available. The owner server writes and
+deletes it; Back Up Setup leaves it out and Restore Setup deletes it. An
+unsigned build's code identity is Electron's own binary, so macOS releases the
+key to any program running the same unmodified Electron release. A signed
+release (0.7.0 and later) has its own Developer ID code identity, but signing
+does not change who can reach the key in this release: the app neither
+deletes nor recreates the Keychain item, so an item created by a release
+before 0.7.0 keeps the access it had, and what the Keychain releases on the
+signed app has not been checked. When the code identity changes, as in the
+upgrade to the first signed release or an unsigned build's change of Electron
+release, macOS may ask for Keychain access again; the whole app, its agent
+endpoint included, waits on that dialog. A program that can start the app with
+debugging or launcher command-line options (for example `--inspect` or
+`--remote-debugging-port`), or send the running app the `SIGUSR1` signal,
+gets a debugger inside it, signed or not (SECURITY.md).
 
 ## Running the built app
 
-Launch `BlindDrop.app` from Finder. The release notes identify the signing and notarization status of each downloadable artifact. Replacing the app preserves the separate owner data directory; quit first, replace the app, then reopen it. It starts locked and moves installed integrations to its bundled version. There is no automatic updater.
+Launch `BlindDrop.app` from Finder. The release notes identify the signing and notarization status of each downloadable artifact. Replacing the app preserves the separate owner data directory; quit first, replace the app, then reopen it. It starts locked and moves installed integrations to its bundled version.
 
-For release builds, Forge accepts an explicit Developer ID Application identity through `BLINDDROP_SIGN_IDENTITY`, and a notarization Keychain profile through `BLINDDROP_NOTARY_KEYCHAIN_PROFILE`. The standard `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` alternative is also accepted by the build configuration. Keep credentials out of source and command logs. Without a Developer ID identity, the build is unsigned; a Development/App Store identity is not a direct-download substitute. Verify the produced artifact's signature, notarization and Gatekeeper assessment before labeling it signed/notarized.
+A signed build is built to update itself: `main.mjs` starts `update-electron-app` after launch, which checks update.electronjs.org for a newer GitHub Release of that repository at launch and every 10 minutes, downloads it in the background and offers Restart. Restart quits through the ordinary Quit cleanup, so every vault locks, for Squirrel.Mac to install and open the new version. 0.7.0 is the first signed release, so no update has been installed this way yet; the first is the release after it. The packaged app checks only when its `package.json` names a repository, which the Forge `packageAfterCopy` hook writes only when `BLINDDROP_SIGN_IDENTITY` is set and the runtime's own `package.json` names a repository. A development, unpackaged or unsigned build therefore never loads the module or checks, and an update failure never affects the app. The service serves each published GitHub Release (Forge's GitHub publisher makes drafts by default, which are not published) whose macOS asset is a signed `.zip` named with `-darwin` and, for Apple silicon, `-arm64`, as Forge's `BlindDrop-darwin-arm64-<version>.zip` is; without an architecture it assumes `-x64`. Squirrel.Mac does not update an app running from a read-only or translocated location, so install it in `/Applications`.
+
+### Signing and notarization (macOS)
+
+A release Mac app is signed with Developer ID and notarized by two commands (this route has produced one Developer ID signed 0.7.0 build, which Apple notarized; on it `codesign --verify --deep --strict`, `xcrun stapler validate` and `syspolicy_check distribution` passed, and `spctl -a -vv` reported `source=Notarized Developer ID`, on a Mac where Gatekeeper assessments are off), run from this directory under Node 22 on a Mac with Xcode signed in to the team's developer account (Xcode → Settings → Accounts):
+
+```sh
+BLINDDROP_SIGN_IDENTITY=- npm run package
+node release-mac.mjs out/BlindDrop-darwin-arm64/BlindDrop.app
+```
+
+The first builds the app with an ad hoc signature that carries the hardened runtime and each binary's entitlements. `release-mac.mjs` then wraps that app in an Xcode archive; has `xcodebuild -exportArchive` re-sign every binary with the team's cloud-managed Developer ID certificate, keeping the runtime flag and entitlements, and upload it to Apple's notary service; waits for Apple; exports the notarized app with `xcodebuild -exportNotarizedApp` and staples it; and writes `out/release-mac/BlindDrop.app` and `out/release-mac/BlindDrop-darwin-arm64-<version>.zip`. It verifies the app and the copy unpacked from the zip: `codesign --verify --deep --strict`; for every Mach-O file the Developer ID authority, the team, the hardened runtime, a secure timestamp and the intended entitlements; `spctl -a -vv` naming a notarized Developer ID app; `xcrun stapler validate`; and `syspolicy_check distribution`, Apple's check that an app is ready to distribute. None of these opens the downloaded zip on a Mac with Gatekeeper on, which remains a separate check. It stops at the first step that fails and prints Apple's notarization log when Apple rejects the app. The script handles no certificate or credential: Apple keeps the cloud-managed certificate's private key, and Xcode authenticates with its own signed-in account. The app must name the repository updates come from, which the build takes from the `repository` field of the `package.json` above this directory; the script refuses one that does not. `node release-mac.mjs --rehearse APP` runs the same steps with a local Apple Development certificate and no Apple service, and accepts a development build; nothing is notarized, stapled or assessed by Gatekeeper.
+
+Entitlements are least privilege, the same on every signing route (`entitlements/`): `com.apple.security.cs.allow-jit` for the main executable, whose V8 runs the app and, in Node mode, the agent and guard, and for the Renderer and GPU helpers; none for every other binary. The app declares no camera, microphone, Bluetooth, USB, location or printing access.
+
+Forge's own route is there for anyone with a Developer ID Application certificate in their keychain (it has signed with a development identity only, and has never notarized): `BLINDDROP_SIGN_IDENTITY` names it, and a notarization Keychain profile in `BLINDDROP_NOTARY_KEYCHAIN_PROFILE` (or `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`) lets Forge notarize. A failed signature stops the build. Keep credentials out of source and command logs. Without either route the build is unsigned; a Development or App Store identity is not a direct-download substitute. Verify the produced artifact's signature, notarization and Gatekeeper assessment before labeling it signed/notarized.
 
 ## What the app does
 
@@ -136,8 +165,9 @@ On launch the app starts the owner server on a loopback port with a fresh
 one-time token, then loads that page in its main window. Neither window can
 navigate away from the owner server's origin, and neither can open a new one.
 
-The window uses the macOS unified toolbar (`hiddenInset`): the real traffic
-lights sit over the titlebar the page draws. The app owns the window size and
+The window uses the macOS unified toolbar (`hiddenInset`) on macOS (real traffic
+lights over the page's titlebar) and the standard OS window frame and icon on
+Linux and Windows. The app owns the window size and
 sets it from the screen the page names — welcome 760×560, unlock 460×520,
 vault 1236×818 initially (resizable, minimum 980×640). The workspace's size,
 position and maximized state survive lock/unlock and window close/reopen during
@@ -159,11 +189,15 @@ reset the system idle clock. Settings → Vaults → Automatic locking can overr
 
 A startup failure shows a static error and quits rather than opening an unusable window.
 
-Click the monochrome menu-bar icon to open or focus the main window; right-click for Open and Quit. Settings → General → Show Dock icon changes Dock visibility immediately and keeps the choice across launches (on by default). Hiding the Dock icon leaves the menu-bar item available. Saved sleep/screen-lock choices apply from startup even while no window is open. The default remains lock-on-sleep on and lock-on-screen-lock off.
+Click the monochrome menu-bar icon on macOS (or the system-tray icon on Linux and Windows) to open or focus the main window; right-click for Open BlindDrop, Settings…, Lock All, and Quit BlindDrop. On Linux the tray icon appears only where the desktop shows tray icons; without one (seen on GNOME without a tray extension) there is no icon, the app keeps running after its window closes, and starting BlindDrop again brings the window back. Settings is also reachable from the gear button in the workspace titlebar, the Settings… link on Unlock and Welcome, or `⌘,` (`Ctrl+,` on Linux/Windows). On macOS, Settings → General → Show Dock icon changes Dock visibility immediately and keeps the choice across launches (on by default); hiding the Dock icon switches macOS to menu-bar-only (accessory) mode, which hides the macOS app menu bar while leaving the menu-bar icon and in-window Settings controls available. On Linux, **Open at login** writes and removes `$XDG_CONFIG_HOME/autostart/blinddrop.desktop` (defaulting to `~/.config/autostart/blinddrop.desktop`). Saved sleep/screen-lock choices apply from startup even while no window is open (Electron's screen-lock event is supported on macOS and Windows only; Linux hides **When the screen locks**). The default remains lock-on-sleep on and lock-on-screen-lock off.
 
 ## Integrations and recovery
 
-Settings manages only this app's Claude Code and local Codex integration through native host plugin commands. The integration's MCP server, `blinddrop agent`, runs as the app's own executable with `ELECTRON_RUN_AS_NODE=1` and the runtime bundled in the app. Its guard hook also runs on the app's executable, so neither needs Node or PATH setup. The host's configuration holds no URL, port or token, so endpoint and token changes need no host reload. Configured status is distinct from authenticated use; the page shows the managed version and only the one-time steps for a new or updated integration: loading it in the host, approving BlindDrop's tools, and Codex's plugin and hook review. Every launch re-stages an installed integration and moves it to the bundled version, as Update does, so a moved or replaced app keeps working. Unrelated host configuration is preserved.
+Settings manages only this app's integrations for Claude Code, local Codex, Grok Build (formerly Cursor; its editor and the legacy Cursor CLI, not its terminal app) and Gemini CLI, through each host's own plugin or extension mechanism. The integration's MCP server, `blinddrop agent`, runs as the app's own executable with `ELECTRON_RUN_AS_NODE=1` and the runtime bundled in the app. Its guard hook also runs on the app's executable, so neither needs Node or PATH setup; on Windows no guard hook is installed. The host's configuration holds no URL, port or token, so endpoint and token changes need no host reload. Configured status is distinct from authenticated use; the page shows the managed version and only the one-time steps for a new or updated integration: loading it in the host, approving BlindDrop's tools, and Codex's plugin and hook review. Every launch re-stages an installed integration and moves it to the bundled version, as Update does, so a moved or replaced app keeps working. Unrelated host configuration is preserved. Grok Build `3.33.23` has loaded the staged plugin, skill, and `blinddrop agent` MCP server, and installing, updating and removing the Gemini CLI extension have been run with Gemini CLI; neither a signed-in Grok Build session nor a Gemini CLI session has yet made a call through BlindDrop.
+
+Settings → Sessions shows one row per agent app the integration manager lists (`getIntegrations().hosts`), in its order. **Other agent apps** shows the same MCP server entry the app installs, as a standard `mcpServers` block naming the app's executable and bundled runtime, with **Copy MCP settings**, so an agent app the app does not set up can use BlindDrop without a CLI on PATH.
+
+When an agent calls `request_connection` for a service with no connection, the runtime notifies the app of each new request, and the app comes forward through the function an agent's unlock request uses (`showUnlockRequest`): it shows its main window and refreshes the page's state, with the same focus rules. The page then opens New Connection with the requested template once the workspace is free. A request that arrives before the launch window exists brings the app forward once that window has loaded, as an unlock request does.
 
 Export Encrypted Vault copies one archive. Back Up Setup additionally includes the registry, connection definitions, groups and settings; these remain owner-only plaintext metadata alongside encrypted vaults. It leaves out `quick-unlock.json`, so a restore or another Mac starts with every vault on Passphrase. Restore Setup accepts fresh app configuration, including a preferences-only first launch, and leaves all vaults locked. It replaces those first-launch preferences with the backup's settings but never merges or overwrites existing vault setup data. For a moved or missing registered archive, use Locate file instead.
 
@@ -196,7 +230,9 @@ vaults are unlocked. Every launch, including one started by an agent's call or
 by Open at login, starts locked; a vault set to Touch ID or Without asking then opens without its passphrase when an agent's call needs it or Unlock selects it at launch, Touch ID after a touch.
 
 Closing the main window leaves the app and its agent access running. Use the
-menu-bar icon to reopen the window or quit the app; Quit ends agent access.
+menu-bar icon to reopen the window or quit the app; Quit ends agent access. On
+Linux without a tray icon, start BlindDrop again to reopen the window, and quit
+with File → Quit.
 
 Both windows run with context isolation on, Node integration off, and the
 renderer sandbox on. The page reaches the owner server over loopback HTTP
