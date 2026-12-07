@@ -520,6 +520,14 @@ function pageShell({ title, description, currentSlug, relPrefix, bodyHtml, tocHt
   } catch {}
 })();
 </script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-EPFQSSMR2R"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-EPFQSSMR2R');
+</script>
 </head>
 <body data-rel-prefix="${relPrefix}">
 <header class="topbar">
