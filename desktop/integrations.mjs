@@ -2,6 +2,7 @@ import { constants as fsConstants } from "node:fs";
 import {
   access,
   cp,
+  lstat,
   mkdir,
   readFile,
   realpath,
@@ -17,7 +18,7 @@ import { execFile } from "node:child_process";
 
 const execFileAsync = promisify(execFile);
 
-const BUNDLED_VERSION = "0.7.0";
+const BUNDLED_VERSION = "0.8.0";
 const MARKETPLACE = "blinddrop-desktop";
 const PLUGIN = "blinddrop";
 const SELECTOR = `${PLUGIN}@${MARKETPLACE}`;
@@ -36,6 +37,14 @@ const GUARD_COMMAND = /\/scripts\/blinddrop\.sh" guard$/u;
 const GEMINI_GUARDED_TOOLS = "^(run_shell_command|read_file|write_file|replace)$";
 const COMMAND_TIMEOUT_MS = 30_000;
 const COMMAND_MAX_BYTES = 1024 * 1024;
+// The team host's MCP server, `agent --team`, which Settings → Team adds to
+// each host found after joining and removes on Leave: the same entry
+// `blinddrop-team member add` prints the `mcp add` commands for, with the
+// bundled command. The record names the hosts this app added it to, so Leave
+// removes exactly those; it sits in the integrations folder, which Restore
+// Setup keeps as a runtime entry.
+const TEAM_SERVER = `${PLUGIN}-team`;
+const TEAM_RECORD = "team-servers.json";
 
 /**
  * The hosts Settings manages, in display order. Claude Code and Codex take the
@@ -103,6 +112,8 @@ const GUIDANCE = {
 };
 
 class HostFailure extends Error {}
+// Claude Code's team server add failed after this app's own entry was removed: the host no longer has it.
+class TeamServerRemoved extends HostFailure {}
 
 function shellQuote(value) {
   return `'${value.replaceAll("'", `'"'"'`)}'`;
@@ -397,6 +408,8 @@ export class IntegrationManager {
     this.grokSource = join(this.marketplaceRoot, "grok", PLUGIN);
     this.grokPlugins = join(homeDir, ".cursor", "plugins");
     this.grokPlugin = join(this.grokPlugins, "local", PLUGIN);
+    this.grokTeamPlugin = join(this.grokPlugins, "local", TEAM_SERVER);
+    this.teamRecord = join(configDir, "integrations", TEAM_RECORD);
     this.refreshFailures = new Set();
   }
 
@@ -933,6 +946,202 @@ export class IntegrationManager {
         },
       };
     }
+  }
+
+  /** A host's display name. */
+  hostName(host) {
+    return HOSTS[host]?.name ?? host;
+  }
+
+  /** The name the team server has in every host. */
+  get teamServerName() {
+    return TEAM_SERVER;
+  }
+
+  /** The team host's MCP server entry: the bundled runtime's `agent --team`. */
+  teamServer() {
+    const server = this.server();
+    return { ...server, args: [...server.args, "--team"] };
+  }
+
+  /** The hosts this app added the team server to, in display order; a damaged record fails loudly. */
+  async readTeamRecord() {
+    let text;
+    try {
+      text = await readFile(this.teamRecord, "utf8");
+    } catch (error) {
+      if (error?.code === "ENOENT") return [];
+      throw new HostFailure();
+    }
+    const hosts = parseJson(text)?.hosts;
+    if (!Array.isArray(hosts) || hosts.some(host => typeof host !== "string" || !Object.hasOwn(HOSTS, host))) {
+      throw new HostFailure();
+    }
+    return Object.keys(HOSTS).filter(host => hosts.includes(host));
+  }
+
+  async writeTeamRecord(hosts) {
+    if (hosts.size === 0) {
+      await rm(this.teamRecord, { force: true });
+      return;
+    }
+    await mkdir(dirname(this.teamRecord), { recursive: true, mode: 0o700 });
+    const temporary = `${this.teamRecord}.next-${process.pid}-${Date.now()}`;
+    await writeJson(temporary, { hosts: Object.keys(HOSTS).filter(host => hosts.has(host)) });
+    await rename(temporary, this.teamRecord);
+  }
+
+  /** The command that removes the team server from `host` by hand, for Settings to show when the app could not. */
+  teamRemoveCommand(host) {
+    if (host === "claude") return `claude mcp remove --scope user ${TEAM_SERVER}`;
+    if (host === "codex") return `codex mcp remove ${TEAM_SERVER}`;
+    if (host === "gemini") return `gemini mcp remove --scope user ${TEAM_SERVER}`;
+    return `rm -r ~/.cursor/plugins/local/${TEAM_SERVER}`;
+  }
+
+  /**
+   * Grok Build's local plugin for the team server, beside BlindDrop's own: a
+   * manifest and its `.mcp.json`, published as `copyGrokPlugin` publishes.
+   */
+  async writeGrokTeamPlugin() {
+    await mkdir(dirname(this.grokTeamPlugin), { recursive: true });
+    const suffix = `${process.pid}-${Date.now()}`;
+    const temporary = join(this.grokPlugins, `.${TEAM_SERVER}-next-${suffix}`);
+    const previous = join(this.grokPlugins, `.${TEAM_SERVER}-previous-${suffix}`);
+    try {
+      await mkdir(join(temporary, ".cursor-plugin"), { recursive: true, mode: 0o700 });
+      await writeJson(join(temporary, ".cursor-plugin", "plugin.json"), {
+        name: TEAM_SERVER,
+        displayName: "BlindDrop Team",
+        version: BUNDLED_VERSION,
+        description: "Use your team's credentials through its BlindDrop team host without exposing them to agents.",
+        mcpServers: "./.mcp.json",
+      });
+      await writeJson(join(temporary, ".mcp.json"), {
+        mcpServers: { [TEAM_SERVER]: { type: "stdio", ...this.teamServer() } },
+      });
+      await publish(temporary, this.grokTeamPlugin, previous);
+    } catch {
+      await rm(temporary, { recursive: true, force: true }).catch(() => {});
+      throw new HostFailure();
+    }
+  }
+
+  /**
+   * One host's team server, through its own `mcp add` (Grok Build: its local
+   * plugin folder). `replace` means the record names the host, so the entry
+   * is this app's. An entry of that name the record does not cover is refused:
+   * Claude Code refuses it itself (so this app's own entry is removed before
+   * it is added again); Codex would replace it, so `codex mcp get` checks
+   * first; a Grok Build folder must hold the team server's manifest. Gemini
+   * CLI replaces it unchecked: its `mcp list` printed nothing for existing
+   * entries when tested.
+   */
+  async addTeamServer(host, location, replace) {
+    const { command, args, env } = this.teamServer();
+    const variables = Object.entries(env).map(([name, value]) => `${name}=${value}`);
+    if (host === "claude") {
+      const removed = replace &&
+        (await this.run(location, ["mcp", "remove", "--scope", "user", TEAM_SERVER]).then(() => true, () => false));
+      try {
+        await this.run(location, [
+          "mcp", "add", "--scope", "user", TEAM_SERVER, ...variables.flatMap(variable => ["-e", variable]),
+          "--", command, ...args,
+        ]);
+      } catch (error) {
+        throw removed ? new TeamServerRemoved() : error;
+      }
+    } else if (host === "codex") {
+      // `codex mcp get` exits 0 only when Codex has an entry of that name.
+      if (!replace && (await this.run(location, ["mcp", "get", TEAM_SERVER, "--json"]).then(() => true, () => false))) {
+        throw new HostFailure();
+      }
+      await this.run(location, [
+        "mcp", "add", TEAM_SERVER, ...variables.flatMap(variable => ["--env", variable]), "--", command, ...args,
+      ]);
+    } else if (host === "gemini") {
+      await this.gemini(location, [
+        "mcp", "add", "--scope", "user", ...variables.flatMap(variable => ["-e", variable]), TEAM_SERVER,
+        command, ...args,
+      ]);
+    } else {
+      // A folder of that name without the team server's manifest is not this app's to replace.
+      if (!replace && (await lstat(this.grokTeamPlugin).then(() => true, error => error?.code !== "ENOENT"))) {
+        const manifest = await readFile(join(this.grokTeamPlugin, ".cursor-plugin", "plugin.json"), "utf8")
+          .then(parseJson)
+          .catch(() => null);
+        if (manifest?.name !== TEAM_SERVER) throw new HostFailure();
+      }
+      await this.writeGrokTeamPlugin();
+    }
+  }
+
+  async removeTeamServer(host, location) {
+    if (host === "grok") await rm(this.grokTeamPlugin, { recursive: true, force: true });
+    else if (host === "claude") await this.run(location, ["mcp", "remove", "--scope", "user", TEAM_SERVER]);
+    else if (host === "codex") await this.run(location, ["mcp", "remove", TEAM_SERVER]);
+    else await this.gemini(location, ["mcp", "remove", "--scope", "user", TEAM_SERVER]);
+  }
+
+  /**
+   * Settings → Team, after the invite is saved, and its Add button: the team
+   * server in every host found. A host already in the record gets this app's
+   * entry again, naming this copy of the app. Returns the hosts it could not
+   * be added to; a host in the record stays there, so Leave still tries it,
+   * unless its entry was removed and could not be added again.
+   */
+  async addTeamServers() {
+    const recorded = new Set(await this.readTeamRecord());
+    const failed = [];
+    for (const host of Object.keys(HOSTS)) {
+      const location = await this.findHost(host);
+      if (location === null) continue;
+      try {
+        await this.addTeamServer(host, location, recorded.has(host));
+        recorded.add(host);
+        await this.writeTeamRecord(recorded);
+      } catch (error) {
+        failed.push(host);
+        if (error instanceof TeamServerRemoved) {
+          recorded.delete(host);
+          await this.writeTeamRecord(recorded);
+        }
+      }
+    }
+    return failed;
+  }
+
+  /**
+   * Settings → Team's Leave: the team server out of each host in the record,
+   * which is all this app added. A host no longer found is dropped (nothing
+   * can remove it there); a host whose removal failed stays in the record, so
+   * a later join replaces its entry. Returns the hosts that failed.
+   */
+  async removeTeamServers() {
+    const recorded = new Set(await this.readTeamRecord());
+    const failed = [];
+    for (const host of [...recorded]) {
+      try {
+        const location = host === "grok" ? null : await this.findHost(host);
+        if (host === "grok" || location !== null) await this.removeTeamServer(host, location);
+        recorded.delete(host);
+      } catch {
+        failed.push(host);
+      }
+      await this.writeTeamRecord(recorded);
+    }
+    return failed;
+  }
+
+  /** Settings → Team's view: the hosts with this app's team server, and the hosts found without it. */
+  async teamServers() {
+    const recorded = await this.readTeamRecord();
+    const missing = [];
+    for (const host of Object.keys(HOSTS)) {
+      if (!recorded.includes(host) && (await this.findHost(host)) !== null) missing.push(host);
+    }
+    const named = host => ({ id: host, name: HOSTS[host].name });
+    return { added: recorded.map(named), missing: missing.map(named) };
   }
 
   /**

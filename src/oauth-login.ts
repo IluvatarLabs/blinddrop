@@ -17,7 +17,7 @@ import { TextDecoder } from "node:util";
 import * as oauth from "oauth4webapi";
 import open from "open";
 
-import { createOAuthTokenRequestOptions } from "./auth.js";
+import { createOAuthTokenRequestOptions, resolveClientTls } from "./auth.js";
 import { DEFAULT_LIMITS } from "./broker.js";
 import { BlindDropError } from "./errors.js";
 import {
@@ -25,6 +25,7 @@ import {
   DEFAULT_VAULT_NAME,
   parseSecretRef,
   resolveValue,
+  tlsReferences,
 } from "./references.js";
 import { sendHttps } from "./transport.js";
 import type {
@@ -165,9 +166,7 @@ export function readOAuthLoginDefinition(path: string): OAuthLoginDefinition {
   const overwrittenReferences = [
     connection.auth.clientIdSecret,
     connection.auth.clientSecret,
-    connection.tls?.certificateSecret,
-    connection.tls?.privateKeySecret,
-    connection.tls?.passphraseSecret,
+    ...tlsReferences(connection.tls),
   ].filter((name): name is string => name !== undefined);
   if (overwrittenReferences.includes(connection.auth.refreshSecret)) {
     throw new BlindDropError("INVALID_INPUT");
@@ -225,26 +224,13 @@ function validateExistingReferences(vault: VaultData, connection: OAuthLoginDefi
   if (auth.clientSecret !== undefined) {
     requireSecret(vault, auth.clientSecret);
   }
-  if (connection.tls !== undefined) {
-    requireSecret(vault, connection.tls.certificateSecret);
-    requireSecret(vault, connection.tls.privateKeySecret);
-    if (connection.tls.passphraseSecret !== undefined) {
-      requireSecret(vault, connection.tls.passphraseSecret);
-    }
+  for (const reference of tlsReferences(connection.tls)) {
+    requireSecret(vault, reference);
   }
 }
 
 function clientTls(vault: VaultData, connection: OAuthLoginDefinition["connection"]): ClientTls | undefined {
-  if (connection.tls === undefined) {
-    return undefined;
-  }
-  return {
-    cert: requireSecret(vault, connection.tls.certificateSecret),
-    key: requireSecret(vault, connection.tls.privateKeySecret),
-    ...(connection.tls.passphraseSecret === undefined
-      ? {}
-      : { passphrase: requireSecret(vault, connection.tls.passphraseSecret) }),
-  };
+  return resolveClientTls(connection.tls, (reference) => requireSecret(vault, reference));
 }
 
 function sendCallbackResponse(response: ServerResponse, status: number, body: string): void {

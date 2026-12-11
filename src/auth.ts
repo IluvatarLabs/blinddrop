@@ -1,4 +1,6 @@
+import { X509Certificate } from "node:crypto";
 import { validateHeaderName, validateHeaderValue } from "node:http";
+import { rootCertificates } from "node:tls";
 import { TextDecoder } from "node:util";
 
 import { Sha256 } from "@aws-crypto/sha256-js";
@@ -18,6 +20,7 @@ import {
 import type {
   Authentication,
   ClientTls,
+  ClientTlsReferences,
   Connection,
   Limits,
   PersistSecret,
@@ -197,6 +200,57 @@ function fetchBody(body: unknown): Buffer | undefined {
     return Buffer.from(body.buffer, body.byteOffset, body.byteLength);
   }
   throw new BlindDropError("INVALID_INPUT");
+}
+
+const PEM_CERTIFICATE = /-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/gu;
+
+/**
+ * The trust for a connection with a private certificate authority: Node's
+ * bundled roots plus each certificate in the stored PEM text, as
+ * NODE_EXTRA_CA_CERTS adds to the defaults, for this connection only (and for
+ * a team invite's CA, for calls to the team host only). Node
+ * skips PEM text it cannot use without an error, so a value without one
+ * parseable certificate fails here rather than leaving the default trust alone.
+ */
+export function connectionTrust(pem: string): string[] {
+  const certificates = pem.match(PEM_CERTIFICATE) ?? [];
+  if (certificates.length === 0) throw new BlindDropError("SECRET_INVALID");
+  for (const certificate of certificates) {
+    try {
+      new X509Certificate(certificate);
+    } catch {
+      throw new BlindDropError("SECRET_INVALID");
+    }
+  }
+  return [...rootCertificates, ...certificates];
+}
+
+/**
+ * Resolves a connection's `tls` references into the request's TLS options.
+ * `value` returns a client-credential reference's stored value or throws;
+ * `caValue` resolves `certificateAuthoritySecret` (defaults to `value`, and
+ * callers that collect reflection patterns pass a lookup without recording
+ * the public CA certificate as a secret). Server certificate verification is
+ * never turned off; a certificate authority only adds trust.
+ */
+export function resolveClientTls(
+  tls: ClientTlsReferences | undefined,
+  value: (reference: string) => string,
+  caValue: (reference: string) => string = value,
+): ClientTls | undefined {
+  if (tls === undefined) {
+    return undefined;
+  }
+  const resolved: ClientTls = {};
+  if (tls.certificateSecret !== undefined && tls.privateKeySecret !== undefined) {
+    resolved.cert = value(tls.certificateSecret);
+    resolved.key = value(tls.privateKeySecret);
+    if (tls.passphraseSecret !== undefined) resolved.passphrase = value(tls.passphraseSecret);
+  }
+  if (tls.certificateAuthoritySecret !== undefined) {
+    resolved.ca = connectionTrust(caValue(tls.certificateAuthoritySecret));
+  }
+  return resolved;
 }
 
 function webResponse(response: TransportResponse): Response {
@@ -402,25 +456,28 @@ export class AuthSession {
     return { tokenId, tokenSecret, patterns: [...this.patterns] };
   }
 
-  private secret(reference: string): string {
+  private lookup(reference: string): string {
     const value = resolveValue(this.vaults, parseSecretRef(reference, this.defaultVault));
     if (value === undefined) {
       throw new BlindDropError("SECRET_NOT_FOUND");
     }
+    return value;
+  }
+
+  private secret(reference: string): string {
+    const value = this.lookup(reference);
     addPattern(this.patterns, value);
     return value;
   }
 
   private resolveTls(connection: Connection): ClientTls | undefined {
-    if (!connection.tls) {
-      return undefined;
-    }
-    const cert = this.secret(connection.tls.certificateSecret);
-    const key = this.secret(connection.tls.privateKeySecret);
-    const passphrase = connection.tls.passphraseSecret === undefined
-      ? undefined
-      : this.secret(connection.tls.passphraseSecret);
-    return { cert, key, passphrase };
+    // Public CA PEM is trust material, not a secret credential, so keep it out
+    // of reflection-blocker patterns while still tracking client mTLS material.
+    return resolveClientTls(
+      connection.tls,
+      (reference) => this.secret(reference),
+      (reference) => this.lookup(reference),
+    );
   }
 
   private async applyAuthentication(

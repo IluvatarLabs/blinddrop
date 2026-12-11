@@ -478,6 +478,8 @@ async function sendWith<T>(
           cert: request.tls?.cert,
           key: request.tls?.key,
           passphrase: request.tls?.passphrase,
+          // A connection's private CA: Node's bundled roots plus its own.
+          ca: request.tls?.ca,
           method: request.method,
           path: `${request.url.pathname}${request.url.search}`,
           headers: Object.entries(request.headers).flatMap(

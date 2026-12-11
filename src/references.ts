@@ -1,6 +1,7 @@
 import { BlindDropError } from "./errors.js";
 import type {
   Authentication,
+  ClientTlsReferences,
   Connection,
   Field,
   Secret,
@@ -150,16 +151,39 @@ export function authSecretRefs(
   }
 }
 
+/** Every reference key of a connection's top-level `tls` object. */
+export const TLS_REFERENCE_KEYS = [
+  "certificateSecret",
+  "privateKeySecret",
+  "passphraseSecret",
+  "certificateAuthoritySecret",
+] as const satisfies readonly (keyof ClientTlsReferences)[];
+
+/** The reference strings a connection's `tls` object holds. */
+export function tlsReferences(tls: ClientTlsReferences | undefined): string[] {
+  return tls === undefined ? [] : TLS_REFERENCE_KEYS.map((key) => tls[key]).filter(present);
+}
+
+/** Rewrites each reference of a `tls` object, keeping absent keys absent. */
+export function mapTlsReferences(
+  tls: ClientTlsReferences,
+  q: (ref: string) => string,
+): ClientTlsReferences {
+  const mapped: ClientTlsReferences = {};
+  for (const key of TLS_REFERENCE_KEYS) {
+    const reference = tls[key];
+    if (reference !== undefined) mapped[key] = q(reference);
+  }
+  return mapped;
+}
+
 /** Every parsed reference a connection consumes across auth and TLS. */
 export function connectionSecretRefs(
   connection: Connection,
   defaultVault: string = DEFAULT_VAULT_NAME,
 ): SecretRef[] {
-  const tls = connection.tls;
-  const tlsRefs = tls === undefined
-    ? []
-    : [tls.certificateSecret, tls.privateKeySecret, tls.passphraseSecret]
-        .filter(present).map((reference) => parseSecretRef(reference, defaultVault));
+  const tlsRefs = tlsReferences(connection.tls)
+    .map((reference) => parseSecretRef(reference, defaultVault));
   const all = [...authSecretRefs(connection.auth, defaultVault), ...tlsRefs];
   const seen = new Map<string, SecretRef>();
   for (const ref of all) {
@@ -224,11 +248,7 @@ export function mapConnectionReferences(connection: Connection, q: (ref: string)
   return {
     ...connection,
     auth: mapAuthentication(connection.auth, q),
-    ...(tls === undefined ? {} : { tls: {
-      certificateSecret: q(tls.certificateSecret),
-      privateKeySecret: q(tls.privateKeySecret),
-      ...(tls.passphraseSecret === undefined ? {} : { passphraseSecret: q(tls.passphraseSecret) }),
-    } }),
+    ...(tls === undefined ? {} : { tls: mapTlsReferences(tls, q) }),
   };
 }
 

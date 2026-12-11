@@ -80,6 +80,61 @@ test('real owner CLI/MCP mTLS: accepted certificate identifies client; missing/w
   t.diagnostic('Actual CLI/MCP returned the TLS-authenticated client identity; missing/wrong certs failed at handshake; no private key/certificate/unlock material appeared in captured consumer traffic or logs.');
 });
 
+test('connection private CA: its CA reaches the receiver, token request included; no CA, another CA or an unparseable CA is refused', { timeout: 60000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'blinddrop-private-ca-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  // Fresh CAs, unknown to this process's NODE_EXTRA_CA_CERTS fixture.
+  const openssl = args => execFileSync('openssl', args, { cwd: dir, stdio: 'ignore' });
+  for (const name of ['private-ca', 'other-ca']) {
+    openssl(['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', '1', '-subj', `/CN=BlindDrop disposable ${name}`, '-keyout', `${name}.key`, '-out', `${name}.crt`]);
+  }
+  openssl(['req', '-new', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-subj', '/CN=127.0.0.1', '-keyout', 'server.key', '-out', 'server.csr']);
+  await writeFile(join(dir, 'server.ext'), 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\n');
+  openssl(['x509', '-req', '-in', 'server.csr', '-CA', 'private-ca.crt', '-CAkey', 'private-ca.key', '-CAcreateserial', '-days', '1', '-sha256', '-extfile', 'server.ext', '-out', 'server.crt']);
+  const [privateCa, otherCa, serverCert, serverKey] = await Promise.all(
+    ['private-ca.crt', 'other-ca.crt', 'server.crt', 'server.key'].map(file => readFile(join(dir, file), 'utf8')));
+  const reached = [];
+  const bearerToken = randomBytes(24).toString('hex');
+  const origin = await fixture(t, (req, res) => {
+    reached.push(req.url);
+    if (req.url === '/token') {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ access_token: randomBytes(24).toString('hex'), token_type: 'Bearer', expires_in: 60 }));
+    } else if (req.url === '/echo-ca') {
+      res.end(privateCa);
+    } else if (req.url === '/echo-secret') {
+      res.end(bearerToken);
+    } else res.end('reached');
+  }, { cert: serverCert, key: serverKey });
+  const now = new Date().toISOString();
+  const receiver = (auth, tls) => ({ origin, auth, allowPrivate: true, enabled: true, ...(tls === undefined ? {} : { tls }) });
+  const bearer = { type: 'bearer', secret: 'token' };
+  const broker = new Broker({ version: 2, createdAt: now, updatedAt: now,
+    secrets: { token: fieldSecret(bearerToken), 'private-ca': fieldSecret(privateCa),
+      'other-ca': fieldSecret(otherCa) },
+    connections: {
+      trusted: receiver({ type: 'oauth2', tokenEndpoint: origin + '/token', grant: 'client_credentials', clientId: 'public-client', clientAuth: 'none' },
+        { certificateAuthoritySecret: 'private-ca' }),
+      trustedBearer: receiver(bearer, { certificateAuthoritySecret: 'private-ca' }),
+      untrusted: receiver(bearer),
+      other: receiver(bearer, { certificateAuthoritySecret: 'other-ca' }),
+    } },
+    { id: 'private-ca', connections: ['trusted', 'trustedBearer', 'untrusted', 'other'], expiresAt: Date.now() + 30000 },
+    { logPath: join(dir, 'events.jsonl') });
+  t.after(() => broker.close());
+  const result = await broker.execute({ connection: 'trusted', path: '/resource' });
+  assert.equal(result.status, 200); assert.equal(result.body, 'reached');
+  assert.deepEqual(reached, ['/token', '/resource'], 'the OAuth token request and the resource request both trusted the connection CA');
+  const caEcho = await broker.execute({ connection: 'trustedBearer', path: '/echo-ca' });
+  assert.equal(caEcho.status, 200);
+  assert.equal(caEcho.body, privateCa, 'echoing the public CA PEM must not be blocked as a secret reflection');
+  await assert.rejects(() => broker.execute({ connection: 'trustedBearer', path: '/echo-secret' }), error => error?.code === 'RESPONSE_BLOCKED');
+  for (const connection of ['untrusted', 'other']) {
+    await assert.rejects(() => broker.execute({ connection, path: '/resource' }), error => error?.code === 'UPSTREAM_ERROR');
+  }
+  assert.deepEqual(reached, ['/token', '/resource', '/echo-ca', '/echo-secret'], 'refused handshakes delivered no HTTP request');
+});
+
 test('HTTPS response semantics: discarded cookie does not suppress a safe result; compressed HEAD has no body', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'blinddrop-http-semantics-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

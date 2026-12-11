@@ -20,6 +20,8 @@ On Windows, **Install** adds only the skill and the MCP server for any agent app
 
 For all four managed hosts, BlindDrop uses each host's own plugin, extension, or local plugin folder and leaves your unrelated plugins, skills, MCP servers, and settings untouched. Every launch of **BlindDrop.app** refreshes installed integrations automatically (and retries failed refreshes every 5 minutes), so moving or upgrading the app keeps them working.
 
+If your team runs a [BlindDrop Team](team.md) host, joining it in **Settings → Team** adds a second MCP server, `blinddrop-team`, to the same four apps with each host's own `mcp add` command (Grok Build: its own local plugin folder); **Leave** removes it. It does not change the integration installed here. It is not refreshed at launch: if you move the app, click **Update** in Settings → Team.
+
 ## Claude Code
 
 1. Open **Settings → Sessions** and click **Install** next to **Claude Code**.

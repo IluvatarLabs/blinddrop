@@ -5,7 +5,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 
 import { Broker, DEFAULT_LIMITS, STREAM_LIMITS } from "./broker.js";
-import { BlindDropError, publicError, type ErrorCode } from "./errors.js";
+import { BlindDropError, LICENSE_LAPSED_MESSAGE, publicError, type ErrorCode } from "./errors.js";
 import {
   brokerTools,
   createToolServer,
@@ -16,10 +16,56 @@ import {
   type ConnectionRequestInput,
   type ToolHandler
 } from "./mcp.js";
-import type { ConnectionMetadata } from "./types.js";
+import type { ConnectionMetadata, MemberRef } from "./types.js";
 
 const DYNAMIC_PORT_MIN = 49_152;
 const MAX_PORT = 65_535;
+
+/**
+ * A team host's limits on requests running at once on the agent listener,
+ * replacing the single-user listener's one limit of four
+ * (`STREAM_LIMITS.concurrency`): each member gets what one person gets today,
+ * and the host takes several members at once, so one member running tests in
+ * parallel cannot lock out the rest. The broker's own limit is raised to the
+ * host limit (src/ui.ts).
+ */
+export const TEAM_MEMBER_CONCURRENCY = 4;
+export const TEAM_HOST_CONCURRENCY = 32;
+
+/**
+ * A team member as the paid team host's admission function maps a presented
+ * pass: a stable `id` and display `name`, both recorded in the activity log,
+ * and `allow`, the connections it may use. `allow` absent means every
+ * connection; an empty list means none.
+ */
+export interface TeamMember extends MemberRef {
+  allow?: readonly string[];
+}
+
+/**
+ * The admission function's answer for one presented pass: the member it
+ * admits, or a refusal. A refused pass gets 403 `ACCESS_DENIED` before
+ * anything else and is logged as a refusal record (at most
+ * `REFUSAL_RECORDS_PER_MINUTE` a minute, the rest counted), naming the removed
+ * member the pass belonged to when the function knows it (otherwise null).
+ * When an active member is refused solely because the host's license has
+ * lapsed, `reason: "license_lapsed"` selects the static lapsed-license message.
+ */
+export type TeamAdmission =
+  | { member: TeamMember }
+  | { refused: MemberRef | null; reason?: "license_lapsed" };
+
+/** What the agent listener needs on a team host (src/ui.ts supplies it). */
+export interface TeamListener {
+  /** Called once per request that presents a credential, after the Host, Origin and header checks. */
+  admit(pass: string): TeamAdmission;
+  /** The one public authority a proxy or tunnel forwards, lower case; accepted in Host besides 127.0.0.1 on any port. */
+  publicHost?: string;
+  /** False while Agent access is off in the owner page: every member is refused, and nothing is logged. */
+  accessOn(): boolean;
+  /** Records a refused pass; it never fails the request. */
+  refused(member: MemberRef | null): void;
+}
 
 /** The one status mapping for every static error code both listeners return. */
 const ERROR_STATUS: Record<ErrorCode, number> = {
@@ -45,6 +91,7 @@ const ERROR_STATUS: Record<ErrorCode, number> = {
   TIMEOUT: 504,
   UPSTREAM_ERROR: 502,
   BUSY: 429,
+  HOST_UNREACHABLE: 503,
   PORT_UNAVAILABLE: 409,
   STORAGE_ERROR: 500,
   INPUT_UNAVAILABLE: 500,
@@ -100,8 +147,22 @@ export type ConnectionAsk = (input: ConnectionRequestInput) => object;
 
 interface Admission {
   access: AgentAccess;
-  /** The session token the request presented; it is also a reflection pattern. */
+  /** The session token or member pass the request presented; it is also a reflection pattern. */
   token: string;
+  /** On a team host, the member the pass admitted. */
+  member?: TeamMember;
+}
+
+/**
+ * One admitted request while it runs. The access object is the shared one,
+ * never a copy: the unlock drain compares access objects by identity.
+ * `stop` ends only the member's operation, when the member is removed,
+ * so its call answers `ACCESS_DENIED` rather than a broken connection.
+ */
+interface Running {
+  access: AgentAccess;
+  member?: TeamMember;
+  stop: AbortController;
 }
 
 function values(request: IncomingMessage, name: string): string[] {
@@ -112,22 +173,76 @@ function values(request: IncomingMessage, name: string): string[] {
   return result;
 }
 
-function authorize(request: IncomingMessage, authority: string, token: Buffer): void {
+/**
+ * The Host, Origin and credential-header checks every agent request passes
+ * first; returns the presented credential ("" for a malformed Bearer header)
+ * and removes both client authentication headers, which carry local session
+ * credentials, never provider credentials.
+ */
+function presented(request: IncomingMessage, host: (value: string) => boolean): string {
   const hosts = values(request, "host");
   const bearer = values(request, "authorization");
   const apiKey = values(request, "x-api-key");
-  if (hosts.length !== 1 || hosts[0] !== authority || values(request, "origin").length !== 0 ||
+  if (hosts.length !== 1 || !host(hosts[0]) || values(request, "origin").length !== 0 ||
       bearer.length + apiKey.length !== 1) {
     throw new BlindDropError("ACCESS_DENIED");
   }
   const supplied = bearer.length ? /^Bearer ([A-Za-z0-9_-]+)$/i.exec(bearer[0])?.[1] : apiKey[0];
-  const bytes = Buffer.from(supplied ?? "", "utf8");
+  delete request.headers.authorization;
+  delete request.headers["x-api-key"];
+  return supplied ?? "";
+}
+
+function authorize(request: IncomingMessage, authority: string, token: Buffer): string {
+  const supplied = presented(request, value => value === authority);
+  const bytes = Buffer.from(supplied, "utf8");
   if (bytes.length !== token.length || !timingSafeEqual(bytes, token)) {
     throw new BlindDropError("ACCESS_DENIED");
   }
-  // These are local session credentials, never provider credentials.
-  delete request.headers.authorization;
-  delete request.headers["x-api-key"];
+  return supplied;
+}
+
+/** 127.0.0.1 on any port: each member process forwards from its own free local port. */
+const LOOPBACK_AUTHORITY = /^127\.0\.0\.1:[0-9]{1,5}$/;
+
+/**
+ * A team host admits a member instead of comparing one token. The Host may be
+ * 127.0.0.1 on any port or the one public name; a DNS-rebinding name and every
+ * browser Origin are still refused. A request with no credential (the member
+ * client's probe) is refused without a log record; a presented pass that
+ * admits no member is refused and logged.
+ */
+function admitMember(request: IncomingMessage, team: TeamListener): { pass: string; member: TeamMember } {
+  const pass = presented(request, value =>
+    LOOPBACK_AUTHORITY.test(value) || (team.publicHost !== undefined && value.toLowerCase() === team.publicHost));
+  if (!team.accessOn()) throw new BlindDropError("ACCESS_DENIED");
+  const admission = pass === "" ? { refused: null } : team.admit(pass);
+  if (!("member" in admission)) {
+    team.refused(admission.refused);
+    throw admission.reason === "license_lapsed"
+      ? new BlindDropError("ACCESS_DENIED", LICENSE_LAPSED_MESSAGE)
+      : new BlindDropError("ACCESS_DENIED");
+  }
+  return { pass, member: admission.member };
+}
+
+/**
+ * Validates `--public-host`: one authority (a host name, optionally with a
+ * port) as a proxy or tunnel sends it in Host. Returns it in lower case.
+ */
+export function publicHostAuthority(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(`https://${value}`);
+  } catch {
+    throw new BlindDropError("INVALID_INPUT");
+  }
+  const authority = value.toLowerCase();
+  if (url.host !== authority || url.username !== "" || url.password !== "" || url.pathname !== "/" ||
+      url.search !== "" || url.hash !== "" || LOOPBACK_AUTHORITY.test(authority)) {
+    throw new BlindDropError("INVALID_INPUT");
+  }
+  return authority;
 }
 
 function readBody(request: IncomingMessage, limit: number, signal: AbortSignal): Promise<Buffer> {
@@ -221,19 +336,42 @@ export function connectionUrls(origin: string, names: readonly string[]): Record
   return Object.fromEntries(names.map(name => [name, `${origin}/api/${encodeURIComponent(name)}/`]));
 }
 
-/** Tool calls under one request's access: locked connections ask, the broker serves the rest. */
-function accessTools(access: AgentAccess, token: string, ask: UnlockAsk): ToolHandler {
-  const served = access.broker === undefined ? undefined : brokerTools(access.broker, [token]);
+/** Whether a team member's allow list (absent: every connection) names this connection. */
+function allows(member: TeamMember | undefined, connection: string): boolean {
+  return member?.allow === undefined || member.allow.includes(connection);
+}
+
+/**
+ * Tool calls under one request's access: locked connections ask, the broker
+ * serves the rest. A team member sees and calls only the connections its
+ * allow list names, its calls are recorded under it, and `ended` (its
+ * removal) stops its operation.
+ */
+function accessTools(
+  access: AgentAccess,
+  token: string,
+  ask: UnlockAsk,
+  member?: TeamMember,
+  ended?: AbortSignal
+): ToolHandler {
+  const caller = member === undefined
+    ? {}
+    : { member: { id: member.id, name: member.name }, ...(member.allow === undefined ? {} : { allow: member.allow }) };
+  const served = access.broker === undefined ? undefined : brokerTools(access.broker, [token], caller);
   return async (name, input, signal) => {
+    if (ended?.aborted) return errorResult(new BlindDropError("ACCESS_DENIED"));
     if (access.unavailable !== undefined) return errorResult(new BlindDropError(access.unavailable));
     if (name === "list_connections") {
+      if (member?.allow?.length === 0) return toolResult({ connections: [] });
       if (access.primary) {
         ask(null, []);
         return errorResult(new BlindDropError("VAULT_LOCKED"));
       }
       try {
         const usable = access.broker?.listConnections() ?? [];
-        return toolResult({ connections: [...usable, ...access.lockedItems] });
+        return toolResult({
+          connections: [...usable, ...access.lockedItems].filter(item => allows(member, item.name))
+        });
       } catch (error) {
         return errorResult(error);
       }
@@ -241,11 +379,13 @@ function accessTools(access: AgentAccess, token: string, ask: UnlockAsk): ToolHa
     const connection = (input as { connection: string }).connection;
     const vaults = access.locked.get(connection);
     if (vaults !== undefined) {
+      // A connection outside the member's list never asks for an unlock.
+      if (!allows(member, connection)) return errorResult(new BlindDropError("ACCESS_DENIED"));
       ask(connection, vaults);
       return errorResult(new BlindDropError("VAULT_LOCKED"));
     }
     if (served === undefined) return errorResult(new BlindDropError("ACCESS_DENIED"));
-    return served(name, input, signal);
+    return served(name, input, ended === undefined ? signal : AbortSignal.any([signal, ended]));
   };
 }
 
@@ -266,13 +406,13 @@ function requestTool(access: AgentAccess, requestConnection: ConnectionAsk): Con
  */
 function agentHandler(
   admit: (request: IncomingMessage) => Admission,
-  active: Map<AbortController, AgentAccess>,
+  active: Map<AbortController, Running>,
   ask: UnlockAsk,
   ended: (access: AgentAccess) => void,
   requestConnection?: ConnectionAsk
 ): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
   return async (request, response) => {
-    const { access, token } = admit(request);
+    const { access, token, member } = admit(request);
     const target = request.url ?? "";
     if (!target.startsWith("/") || target.startsWith("//") || target.includes("#")) {
       throw new BlindDropError("INVALID_INPUT");
@@ -289,6 +429,8 @@ function agentHandler(
       if (access.unavailable !== undefined) throw new BlindDropError(access.unavailable);
       const vaults = access.locked.get(connection);
       if (vaults !== undefined) {
+        // A connection outside a member's list never asks for an unlock.
+        if (!allows(member, connection)) throw new BlindDropError("ACCESS_DENIED");
         // Nothing is dispatched: the request only asks for the unlock.
         ask(connection, vaults);
         throw new BlindDropError("VAULT_LOCKED");
@@ -298,9 +440,15 @@ function agentHandler(
       path = match?.[2] ?? "/";
       if (path.startsWith("?")) path = `/${path}`;
     }
-    if (active.size >= STREAM_LIMITS.concurrency) throw new BlindDropError("BUSY");
+    if (member === undefined) {
+      if (active.size >= STREAM_LIMITS.concurrency) throw new BlindDropError("BUSY");
+    } else if (active.size >= TEAM_HOST_CONCURRENCY ||
+        [...active.values()].filter(running => running.member?.id === member.id).length >= TEAM_MEMBER_CONCURRENCY) {
+      throw new BlindDropError("BUSY");
+    }
     const controller = new AbortController();
-    active.set(controller, access);
+    const stop = new AbortController();
+    active.set(controller, { access, member, stop });
     const duration = isMcp ? DEFAULT_LIMITS.timeoutMs : STREAM_LIMITS.timeoutMs;
     const timer = setTimeout(() => controller.abort(new BlindDropError("TIMEOUT")),
       Math.max(0, Math.min(Date.now() + duration, access.expiresAt) - Date.now()));
@@ -313,18 +461,32 @@ function agentHandler(
     response.once("close", onClose);
     response.on("error", () => undefined);
     request.on("error", () => undefined);
+    const requestSignal = member === undefined
+      ? controller.signal
+      : AbortSignal.any([controller.signal, stop.signal]);
     try {
-      const body = await readBody(request, isMcp ? MAX_MCP_MESSAGE_BYTES : STREAM_LIMITS.requestBytes, controller.signal);
+      const body = await readBody(
+        request,
+        isMcp ? MAX_MCP_MESSAGE_BYTES : STREAM_LIMITS.requestBytes,
+        requestSignal
+      );
       if (controller.signal.aborted) throw controller.signal.reason;
+      if (stop.signal.aborted) throw stop.signal.reason;
       if (isMcp) {
         let parsed: unknown;
         if (request.method === "POST") {
           if (!isUtf8(body)) throw new BlindDropError("INVALID_INPUT");
           try { parsed = JSON.parse(body.toString("utf8")); }
           catch { throw new BlindDropError("INVALID_INPUT"); }
+          if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+            throw new BlindDropError("INVALID_INPUT");
+          }
         }
         // A fresh stateless MCP server for this request, bound to its access.
-        const mcp = createMcpHandler(() => createToolServer(accessTools(access, token, ask), undefined,
+        const tools = member === undefined
+          ? accessTools(access, token, ask)
+          : accessTools(access, token, ask, member, stop.signal);
+        const mcp = createMcpHandler(() => createToolServer(tools, undefined,
           requestConnection === undefined ? undefined : requestTool(access, requestConnection)));
         try {
           await toNodeHandler(mcp)(request, response, parsed);
@@ -338,10 +500,18 @@ function agentHandler(
         }, {
           head(status, safeHeaders) {
             if (controller.signal.aborted) throw controller.signal.reason;
+            if (stop.signal.aborted) throw stop.signal.reason;
             response.writeHead(status, { ...safeHeaders, "cache-control": "no-store" });
           },
-          write: chunk => writeChunk(response, chunk, controller.signal)
-        }, { signal: controller.signal, extraPatterns: [token] });
+          write: chunk => writeChunk(response, chunk, requestSignal)
+        }, member === undefined
+          ? { signal: requestSignal, extraPatterns: [token] }
+          : {
+              signal: requestSignal,
+              extraPatterns: [token],
+              member: { id: member.id, name: member.name },
+              ...(member.allow === undefined ? {} : { allow: member.allow })
+            });
         response.end();
       }
     } finally {
@@ -377,8 +547,12 @@ function agentServer(handle: (request: IncomingMessage, response: ServerResponse
   return server;
 }
 
-/** Binds 127.0.0.1 with the saved-port collision fallback; returns the bound port. */
-async function listen(server: Server, port: number): Promise<number> {
+/**
+ * Binds 127.0.0.1 with the saved-port collision fallback, or on exactly
+ * `port` when `fixed` (a team host: members and the proxy name that port);
+ * returns the bound port.
+ */
+async function listen(server: Server, port: number, fixed = false): Promise<number> {
   let candidate = port;
   while (true) {
     try {
@@ -397,7 +571,7 @@ async function listen(server: Server, port: number): Promise<number> {
       });
       break;
     } catch (error) {
-      const next = candidate === 0 || systemErrorCode(error) !== "EADDRINUSE"
+      const next = fixed || candidate === 0 || systemErrorCode(error) !== "EADDRINUSE"
         ? undefined
         : nextPort(candidate, port);
       if (next === undefined) throw new BlindDropError("PORT_UNAVAILABLE");
@@ -428,7 +602,7 @@ export async function startHttpSession(
   const access: AgentAccess = {
     broker, names, locked: new Map(), lockedItems: [], primary: false, expiresAt
   };
-  const active = new Map<AbortController, AgentAccess>();
+  const active = new Map<AbortController, Running>();
   let authority = "";
   let stopped = false;
   let closePromise: Promise<void> | undefined;
@@ -482,31 +656,46 @@ export interface AgentEndpoint {
    * (an unlock), requests running on the previous broker finish and it closes
    * after them; otherwise every broker closes at once, draining ones included.
    * Any token other than `token`, and `token` from `access.expiresAt` on, is
-   * refused from now on.
+   * refused from now on. A team host admits members instead and ignores
+   * `token`.
    */
   update(token: string, access: AgentAccess, drain: boolean): void;
+  /**
+   * Stops every running request of this team member, on every broker: each
+   * answers 403 `ACCESS_DENIED` (a stream already started is cut). Refusing
+   * its next request is the admission function's part.
+   */
+  endMember(id: string): void;
   close(): Promise<void>;
 }
 
+/**
+ * `requestConnection` is the owner runtime's `request_connection`; without it
+ * the tool is not offered. `team` makes this a team host's listener: members
+ * are admitted by pass (no token), the Host check takes 127.0.0.1 on any port
+ * and the public host, the port is fixed, and the request limits are per
+ * member and per host.
+ */
 export async function startAgentEndpoint(
   port: number,
   token: string,
   access: AgentAccess,
   ask: UnlockAsk,
-  requestConnection: ConnectionAsk
+  requestConnection?: ConnectionAsk,
+  team?: TeamListener
 ): Promise<AgentEndpoint> {
   let current = access;
   let currentToken = token;
   let tokenBytes = Buffer.from(token, "utf8");
   const draining = new Set<AgentAccess>();
-  const active = new Map<AbortController, AgentAccess>();
+  const active = new Map<AbortController, Running>();
   let authority = "";
   let stopped = false;
   let closePromise: Promise<void> | undefined;
   let finish!: () => void;
   const closed = new Promise<void>(resolve => { finish = resolve; });
 
-  const holds = (held: AgentAccess): boolean => [...active.values()].includes(held);
+  const holds = (held: AgentAccess): boolean => [...active.values()].some(running => running.access === held);
 
   /** A draining broker closes once no request that holds it is running. */
   function ended(held: AgentAccess): void {
@@ -523,8 +712,8 @@ export async function startAgentEndpoint(
       draining.delete(held);
       held.broker!.close();
     }
-    for (const [controller, held] of active) {
-      if (closing.has(held)) controller.abort(new BlindDropError("SESSION_CLOSED"));
+    for (const [controller, running] of active) {
+      if (closing.has(running.access)) controller.abort(new BlindDropError("SESSION_CLOSED"));
     }
   }
 
@@ -533,8 +722,11 @@ export async function startAgentEndpoint(
     // A stale or expired token is refused here, before it can reach a tool or
     // an SDK route, even if renewal is late.
     if (Date.now() >= current.expiresAt) throw new BlindDropError("ACCESS_DENIED");
-    authorize(request, authority, tokenBytes);
-    return { access: current, token: currentToken };
+    if (team !== undefined) {
+      const { pass, member } = admitMember(request, team);
+      return { access: current, token: pass, member };
+    }
+    return { access: current, token: authorize(request, authority, tokenBytes) };
   }, active, ask, ended, requestConnection));
 
   async function close(): Promise<void> {
@@ -552,7 +744,7 @@ export async function startAgentEndpoint(
 
   let bound: number;
   try {
-    bound = await listen(server, checkedPort(port));
+    bound = await listen(server, checkedPort(port), team !== undefined);
   } catch (error) {
     await close();
     throw error;
@@ -584,6 +776,11 @@ export async function startAgentEndpoint(
       } else if (previous.broker !== undefined) {
         draining.add(previous);
         ended(previous);
+      }
+    },
+    endMember(id) {
+      for (const running of active.values()) {
+        if (running.member?.id === id) running.stop.abort(new BlindDropError("ACCESS_DENIED"));
       }
     },
     close

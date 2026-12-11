@@ -51,15 +51,15 @@ tarball dependency; an ordinary install can retain the previous copy:
 
 ```sh
 npm run vendor
-npm install --force ./vendor/blinddrop-0.7.0.tgz
+npm install --force ./vendor/blinddrop-0.8.0.tgz
 ```
 
-`package-lock.json` is not committed. One entry under `dependencies` is the
-vendored tarball, and npm records an integrity hash for it; `npm run vendor`
+`package-lock.json` is not committed. The sole entry under `dependencies` is
+the vendored tarball, and npm records an integrity hash for it; `npm run vendor`
 produces a new tarball on every runtime change, so a committed lock file would
 be stale immediately and `npm ci` could never resolve it, because `vendor/` is
-not committed either. The other dependency, `update-electron-app`, and the four
-build dependencies are pinned to exact versions in `package.json` instead.
+not committed either. The build dependencies in `devDependencies` are pinned to
+exact versions in `package.json` instead.
 
 The first `npm start` or `npm run make` downloads the Electron binary (about
 115 MB) into `node_modules/electron/dist`. Electron fetches it on first use
@@ -125,24 +125,104 @@ unencrypted `basic_text` and `unknown` backends and disables Without asking
 when no real system keyring is available. The owner server writes and
 deletes it; Back Up Setup leaves it out and Restore Setup deletes it. An
 unsigned build's code identity is Electron's own binary, so macOS releases the
-key to any program running the same unmodified Electron release. A signed
-release (0.7.0 and later) has its own Developer ID code identity, but signing
-does not change who can reach the key in this release: the app neither
-deletes nor recreates the Keychain item, so an item created by a release
-before 0.7.0 keeps the access it had, and what the Keychain releases on the
-signed app has not been checked. When the code identity changes, as in the
-upgrade to the first signed release or an unsigned build's change of Electron
-release, macOS may ask for Keychain access again; the whole app, its agent
-endpoint included, waits on that dialog. A program that can start the app with
-debugging or launcher command-line options (for example `--inspect` or
-`--remote-debugging-port`), or send the running app the `SIGUSR1` signal,
-gets a debugger inside it, signed or not (SECURITY.md).
+key to any program running the same unmodified Electron release. On its first
+start, a build signed with the team's Developer ID (from 0.7.1) recreates the
+item (`keychain-item.mjs`): it first deletes every "BlindDrop Safe Storage"
+generic password with `/usr/bin/security delete-generic-password`
+(safeStorage has no delete). Only once the item is deleted or absent does it
+read the vault names in `quick-unlock.json`, delete that file, and record the
+step in `keychain-item-recreated.json` in Electron's data folder
+(`app.getPath("userData")`, `~/Library/Application Support/BlindDrop`), so it
+never runs twice for that folder. The record stays out of `<config dir>`,
+because Restore Setup refuses a configuration folder holding a file it does
+not expect there. A failed delete (a locked keychain, a refused or timed-out
+`security`) changes nothing, logs a line and is tried again at the next start;
+the old item and its sealed passphrases keep working meanwhile. Until the step
+settles, safeStorage reports encryption as unavailable and no Touch ID prompt
+is offered, so nothing is sealed under the old item. If the file held vaults,
+a message names them and says to turn the choice back on in Settings → Vaults
+→ Unlock; the next Touch ID or Without asking choice has Chromium create a
+fresh item. Its access is the signing requirement of the build that made it,
+which names the team and the bundle identifier and no version, so macOS
+releases it to any BlindDrop build the team signed under this identifier, the
+signed 0.7.0 among them, which still accepts a debugger (reasoned from the
+requirement; a read by another version was not tried). What the step removes
+is the access of the unsigned releases' identity. Unsigned, ad hoc and Apple
+Development builds never run the step, and neither does a run started with
+`--use-mock-keychain` or with a `HOME` that is not the account's home folder
+(because Electron's data folder does not follow `HOME` while `security`'s
+keychain search list does, so that run would consume the one-time record
+without seeing the real login keychain). In a `--use-mock-keychain` run (macOS),
+Chromium seals with a fixed, published key instead of the Keychain. And macOS picks the keychains it
+searches from `HOME`, so under a `HOME` a starting program prepared a
+passphrase could be sealed under a Keychain item in keychains of its own. So
+the app seals nothing in a run started with that switch, or whose
+`os.homedir()` is not the account's home folder (`os.userInfo().homedir`,
+both resolved; an empty or relative `HOME` counts as different), unless the
+Node inspector is open (a proof build started by its drivers); stored
+passphrases are still tried, and Settings → Vaults → Unlock shows Touch ID
+and Without asking greyed out with the reason (`sealingRefused` in
+`desktop:unlock-availability`). The system's keychain search list was shown
+to follow `HOME` in an ordinary program; BlindDrop's own lookup under a
+changed `HOME` was not run.
+
+### Release builds, proof builds and startup checks
+
+`forge.config.mjs` sets Electron's fuses (`RELEASE_FUSES`): `runAsNode` on,
+because agents and the guard hook run this executable as Node.js;
+`nodeCliInspect` off (no `--inspect`, no inspector on `SIGUSR1`);
+`nodeOptions` off (no `NODE_OPTIONS` or `NODE_EXTRA_CA_CERTS`, in the app or in
+Node mode, so programs started with `run --app` do not receive them either);
+and `onlyLoadAppFromAsar` and `embeddedAsarIntegrityValidation` on (the app's
+code comes only from `app.asar`, whose header macOS checks against the hash in
+`Info.plist` at every start). `BLINDDROP_PROOF_BUILD=1 npm run package` makes
+a proof build, which differs only in `nodeCliInspect` on, so the Playwright
+drivers can attach; `release-mac.mjs` reads the fuses from the binary and
+refuses a proof build except when rehearsing, and `forge.config.mjs` refuses
+to sign a proof build with any identity but `-` (ad hoc) or an Apple
+Development one, or to notarize it. Read the fuses with
+`npx @electron/fuses read --app <app>`.
+
+`main.mjs` then, before anything reads a vault or the network, refuses to
+start, unless the Node inspector is open (only a proof build allows it):
+when `NODE_DEBUG`, `NODE_COMPILE_CACHE` or `ELECTRON_ENABLE_LOGGING` is set,
+because each is read before the module runs; and when the command line holds
+any switch the app does not define; and when it has a Node.js IPC channel or
+cluster worker state (`process.channel`, `NODE_UNIQUE_ID`, `cluster.isWorker`;
+Node reads and deletes `NODE_CHANNEL_FD` and `NODE_UNIQUE_ID` before the module
+runs, and with them every `listen()` would ask the starting program for its
+socket). It accepts `--vault` and, on macOS,
+`--use-mock-keychain` and Launch Services' `-psn_` argument, and counts as a
+switch anything Chromium would parse as one, also after a bare `--`. The
+message names the variable or switch, on stderr and in an error box. On Linux
+the box waits for the ready event, so a start from the app menu or at login
+shows it; before that the app removes every switch it refuses from Chromium's
+command line (`app.commandLine.removeSwitch`), so Chromium does not act on it
+while the box shows (a remote-debugging port listened behind the box before
+this), then after ready it empties the session's spell-check list and shows
+the box with `dialog.showMessageBox`, which keeps the main loop running, so
+OK or a quit such as `SIGTERM` ends the app with status 1. Switches read
+before `main.mjs` (V8 flags, the zygote's prefix, and the Node options
+Electron takes from the command line) still take effect in a refused start.
+It then deletes `GRPC_DEFAULT_SSL_ROOTS_FILE_PATH`,
+`NODE_TLS_REJECT_UNAUTHORIZED`, `SSL_CERT_FILE`, `SSL_CERT_DIR`,
+`NODE_USE_SYSTEM_CA` and `CBOR_EXTRACT_PREBUILD` from its environment, which also keeps them from the
+agent apps' command-line tools it runs (`integrations.mjs`); programs started
+with `run --app` run under a separate Node-mode process and keep them. The
+owner windows' session is set to connect directly (`setProxy({ mode:
+"direct" })`, awaited before the first page loads); nothing else uses that
+session, and updates go through Squirrel.Mac. The refusal cannot help when a
+`NODE_COMPILE_CACHE` folder already holds compiled code for `main.mjs`:
+Node.js loads that before the check runs (SECURITY.md). On Linux and Windows
+the app also empties the session's spell-check language list as soon as it is
+ready, before anything is awaited, so Chromium downloads no Hunspell
+dictionary (it still makes an empty `Dictionaries` folder).
 
 ## Running the built app
 
 Launch `BlindDrop.app` from Finder. The release notes identify the signing and notarization status of each downloadable artifact. Replacing the app preserves the separate owner data directory; quit first, replace the app, then reopen it. It starts locked and moves installed integrations to its bundled version.
 
-A signed build is built to update itself: `main.mjs` starts `update-electron-app` after launch, which checks update.electronjs.org for a newer GitHub Release of that repository at launch and every 10 minutes, downloads it in the background and offers Restart. Restart quits through the ordinary Quit cleanup, so every vault locks, for Squirrel.Mac to install and open the new version. 0.7.0 is the first signed release, so no update has been installed this way yet; the first is the release after it. The packaged app checks only when its `package.json` names a repository, which the Forge `packageAfterCopy` hook writes only when `BLINDDROP_SIGN_IDENTITY` is set and the runtime's own `package.json` names a repository. A development, unpackaged or unsigned build therefore never loads the module or checks, and an update failure never affects the app. The service serves each published GitHub Release (Forge's GitHub publisher makes drafts by default, which are not published) whose macOS asset is a signed `.zip` named with `-darwin` and, for Apple silicon, `-arm64`, as Forge's `BlindDrop-darwin-arm64-<version>.zip` is; without an architecture it assumes `-x64`. Squirrel.Mac does not update an app running from a read-only or translocated location, so install it in `/Applications`.
+A signed macOS release is built to update itself (`updater.mjs`) with Electron's built-in `autoUpdater` (Squirrel.Mac) reading the static JSON feed `https://github.com/<owner>/<repo>/releases/latest/download/RELEASES-darwin-<arch>.json` (`RELEASES-darwin-arm64.json` on Apple silicon) directly from GitHub Releases, with no third-party update service. The packaged app enables the updater only on macOS when packaged and when its `package.json` names a valid GitHub repository, which the Forge `packageAfterCopy` hook writes only when `BLINDDROP_SIGN_IDENTITY` is set and the runtime's own `package.json` names a repository. A development, unpackaged, unsigned, `--no-updates`, Linux or Windows build therefore has no updater, no `Check for Updates…` menu item, no **Update automatically** toggle in Settings → General, and makes zero update requests. When active, **Update automatically** (default on, stored in `updater.json` mode `0600` in Electron's `userData` folder rather than `settings.json`) checks shortly after startup and once every 24 hours, stays silent when up to date or offline, downloads a newer signed release in the background, and offers **Restart to Update** or **Later**. **BlindDrop → Check for Updates…** (right under **About BlindDrop**) checks on demand whether automatic updates are on or off, or reopens the restart prompt if an update is already downloaded without downloading it twice. **Restart to Update** locks every vault and closes the owner runtime before calling `autoUpdater.quitAndInstall()`, and choosing **Later** hands off on the next Quit so Squirrel.Mac installs the staged update after vaults lock. An update failure never affects startup. Squirrel.Mac does not update an app running from a read-only or translocated location, so install it in `/Applications`. On December 9, 2026 two Developer ID signed test builds of one commit (not notarized, with their own bundle identifier and a loopback update host) exercised it on one Mac: the older build found and downloaded the newer one, and ShipIt replaced the app once it ended. **Restart to Update** was chosen three times, each by an input the rehearsal did not send; each time the app exited with code 0, ShipIt installed the new version and launched it, and the rehearsal's guard stopped that launch before Electron loaded, so the relaunched app was not seen running. **Check for Updates…** and an install from one published release to the next have not been exercised. Once an update is downloaded, SIGTERM ends the app at once instead of quitting it, because Squirrel.Mac replaces Electron's signal handling; quit from the menu instead.
 
 ### Signing and notarization (macOS)
 
@@ -153,11 +233,13 @@ BLINDDROP_SIGN_IDENTITY=- npm run package
 node release-mac.mjs out/BlindDrop-darwin-arm64/BlindDrop.app
 ```
 
-The first builds the app with an ad hoc signature that carries the hardened runtime and each binary's entitlements. `release-mac.mjs` then wraps that app in an Xcode archive; has `xcodebuild -exportArchive` re-sign every binary with the team's cloud-managed Developer ID certificate, keeping the runtime flag and entitlements, and upload it to Apple's notary service; waits for Apple; exports the notarized app with `xcodebuild -exportNotarizedApp` and staples it; and writes `out/release-mac/BlindDrop.app` and `out/release-mac/BlindDrop-darwin-arm64-<version>.zip`. It verifies the app and the copy unpacked from the zip: `codesign --verify --deep --strict`; for every Mach-O file the Developer ID authority, the team, the hardened runtime, a secure timestamp and the intended entitlements; `spctl -a -vv` naming a notarized Developer ID app; `xcrun stapler validate`; and `syspolicy_check distribution`, Apple's check that an app is ready to distribute. None of these opens the downloaded zip on a Mac with Gatekeeper on, which remains a separate check. It stops at the first step that fails and prints Apple's notarization log when Apple rejects the app. The script handles no certificate or credential: Apple keeps the cloud-managed certificate's private key, and Xcode authenticates with its own signed-in account. The app must name the repository updates come from, which the build takes from the `repository` field of the `package.json` above this directory; the script refuses one that does not. `node release-mac.mjs --rehearse APP` runs the same steps with a local Apple Development certificate and no Apple service, and accepts a development build; nothing is notarized, stapled or assessed by Gatekeeper.
+The first builds the app with an ad hoc signature that carries the hardened runtime and each binary's entitlements. `release-mac.mjs` then wraps that app in an Xcode archive; has `xcodebuild -exportArchive` re-sign every binary with the team's cloud-managed Developer ID certificate, keeping the runtime flag and entitlements, and upload it to Apple's notary service; waits for Apple; exports the notarized app with `xcodebuild -exportNotarizedApp` and staples it; and writes `out/release-mac/BlindDrop.app`, `out/release-mac/BlindDrop-darwin-arm64-<version>.zip` and (in release mode, when the packaged manifest names a repository) `out/release-mac/RELEASES-darwin-arm64.json` for Squirrel.Mac's static JSON feed. Upload both the `.zip` and `RELEASES-darwin-arm64.json` to the GitHub Release. It verifies the app and the copy unpacked from the zip: `codesign --verify --deep --strict`; for every Mach-O file the Developer ID authority, the team, the hardened runtime, a secure timestamp and the intended entitlements; `spctl -a -vv` naming a notarized Developer ID app; `xcrun stapler validate`; and `syspolicy_check distribution`, Apple's check that an app is ready to distribute. None of these opens the downloaded zip on a Mac with Gatekeeper on, which remains a separate check. It stops at the first step that fails and prints Apple's notarization log when Apple rejects the app. The script handles no certificate or credential: Apple keeps the cloud-managed certificate's private key, and Xcode authenticates with its own signed-in account. The app must name the repository updates come from, which the build takes from the `repository` field of the `package.json` above this directory; the script refuses one that does not. `node release-mac.mjs --rehearse APP` runs the same steps with a local Apple Development certificate and no Apple service, and accepts a development build; nothing is notarized, stapled or assessed by Gatekeeper.
+
+`release-mac.mjs` refuses a build whose packaged `package.json` names no repository, because that app would never check for updates. `node release-mac.mjs --no-updates APP` runs the same steps on such a build on purpose: a signed copy of a development build for a developer's own Mac, not a file to publish.
 
 Entitlements are least privilege, the same on every signing route (`entitlements/`): `com.apple.security.cs.allow-jit` for the main executable, whose V8 runs the app and, in Node mode, the agent and guard, and for the Renderer and GPU helpers; none for every other binary. The app declares no camera, microphone, Bluetooth, USB, location or printing access.
 
-Forge's own route is there for anyone with a Developer ID Application certificate in their keychain (it has signed with a development identity only, and has never notarized): `BLINDDROP_SIGN_IDENTITY` names it, and a notarization Keychain profile in `BLINDDROP_NOTARY_KEYCHAIN_PROFILE` (or `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`) lets Forge notarize. A failed signature stops the build. Keep credentials out of source and command logs. Without either route the build is unsigned; a Development or App Store identity is not a direct-download substitute. Verify the produced artifact's signature, notarization and Gatekeeper assessment before labeling it signed/notarized.
+Forge's own route is there for anyone with a Developer ID Application certificate in their keychain (it has signed with a development identity only, and has never notarized): `BLINDDROP_SIGN_IDENTITY` names it, and a notarization Keychain profile in `BLINDDROP_NOTARY_KEYCHAIN_PROFILE` (or `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`) lets Forge notarize. A failed signature stops the build, and a proof build (`BLINDDROP_PROOF_BUILD=1`) refuses this route: it takes only `-` or an Apple Development identity and no notarization settings. Keep credentials out of source and command logs. Without either route the build is unsigned; a Development or App Store identity is not a direct-download substitute. Verify the produced artifact's signature, notarization and Gatekeeper assessment before labeling it signed/notarized.
 
 ## What the app does
 
@@ -240,7 +322,7 @@ exactly as the browser does. The preload script adds one bridge,
 `window.desktop`, and nothing else: the platform name, the file dialogs for
 choosing a vault, the path of a dropped file, Reveal in Finder, Move to Trash,
 the screen size and settings-window calls, the menu-command subscription,
-native settings, managed integration actions, setup-folder selection, and
-Touch ID and Without asking unlock and their Settings choice, which return only
-a status. No `ipcRenderer`, `require` or arbitrary channel
+native settings, managed integration actions, setup-folder selection,
+automatic-update preference actions, and Touch ID and Without asking unlock and
+their Settings choice, which return only a status. No `ipcRenderer`, `require` or arbitrary channel
 is exposed, and every path the bridge acts on must be absolute.

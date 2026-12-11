@@ -31,6 +31,16 @@ contextBridge.exposeInMainWorld("desktop", {
   /** @param {{ host: string, action: "install" | "update" | "remove" }} input `host` is an id from `getIntegrations().hosts`. */
   manageIntegration: input => ipcRenderer.invoke("desktop:manage-integration", input),
   /**
+   * Settings → Team (macOS and Linux). Each resolves to `{ available, joined, damaged, team, servers }` (`team`: the
+   * member name, route and address, never the pass; `servers`: the agent apps with and without the team server), or
+   * for the actions `{ ok, status, error?, notice?, warning? }`.
+   */
+  getTeam: () => ipcRenderer.invoke("desktop:get-team"),
+  /** @param {string} invite The pasted invite; the app checks it with the team host before saving it. */
+  joinTeam: invite => ipcRenderer.invoke("desktop:join-team", invite),
+  addTeamServers: () => ipcRenderer.invoke("desktop:add-team-servers"),
+  leaveTeam: () => ipcRenderer.invoke("desktop:leave-team"),
+  /**
    * Touch ID or Without asking unlock of one vault; resolves to a status code.
    * @param {string} name
    * @param {boolean} owner The owner asked; otherwise only the outcome of the app's own attempt for an agent.
@@ -42,4 +52,8 @@ contextBridge.exposeInMainWorld("desktop", {
    */
   setUnlockMode: (name, mode) => ipcRenderer.invoke("desktop:set-unlock-mode", name, mode),
   unlockAvailability: () => ipcRenderer.invoke("desktop:unlock-availability"),
+  /** @returns {Promise<{ available: boolean, autoUpdate: boolean }>} */
+  getUpdateSettings: () => ipcRenderer.invoke("desktop:get-update-settings"),
+  /** @param {boolean} enabled @returns {Promise<{ available: boolean, autoUpdate: boolean }>} */
+  setAutoUpdate: enabled => ipcRenderer.invoke("desktop:set-auto-update", enabled),
 });

@@ -37,7 +37,10 @@ function removeOneTrailingNewline(value: string): string {
 }
 
 async function readInheritedInput(fdText: string): Promise<string> {
-  const fd = parseInheritedFd(fdText);
+  return readDescriptor(parseInheritedFd(fdText));
+}
+
+async function readDescriptor(fd: number): Promise<string> {
   const stream = createReadStream("", { fd, autoClose: true });
   const chunks: Buffer[] = [];
   let size = 0;
@@ -133,6 +136,15 @@ async function promptOnControllingTerminal(message: string): Promise<string> {
   } finally {
     terminal.close();
   }
+}
+
+/**
+ * Secret input given on stdin (`team join`'s invite): all of a pipe or file,
+ * bounded like owner input, or a hidden prompt when stdin is a terminal.
+ */
+export async function readStdinSecret(message: string): Promise<string> {
+  if (process.stdin.isTTY) return promptOnControllingTerminal(message);
+  return readDescriptor(0);
 }
 
 export async function readOwnerInput(options: OwnerInputOptions): Promise<string> {

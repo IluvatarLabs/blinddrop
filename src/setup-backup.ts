@@ -20,10 +20,14 @@ import { connectionsPath, readConnections, writeConnections } from "./connection
 import { BlindDropError } from "./errors.js";
 import {
   backupVault,
+  MEMBERS_FILE,
   readGroups,
   readSettings,
   settingsPath,
   groupsPath,
+  TEAM_CLIENT_FILE,
+  TEAM_KNOWN_HOSTS_FILE,
+  TEAM_LICENSE_FILE,
   writeGroups,
   writeSettings,
   type GroupsMeta,
@@ -45,7 +49,16 @@ interface ValidatedSetup {
   groups: GroupsMeta;
   settings: OwnerSettings;
   archives: Array<{ backupPath: string; sourcePath: string; size: number }>;
+  /** The team host files the backup holds. */
+  teamFiles: string[];
 }
+
+/**
+ * A team host's own files (src/owner-files.ts), copied byte for byte when
+ * they exist: they travel only inside the backup, so the restored copies are
+ * the ones used. Core never reads their contents.
+ */
+const TEAM_HOST_FILES = [MEMBERS_FILE, TEAM_LICENSE_FILE];
 
 function errorCode(error: unknown): string | undefined {
   return typeof error === "object" && error !== null && "code" in error
@@ -160,6 +173,8 @@ export function backupSetup(configDir: string, targetPath: string): SetupBackupR
   for (const path of [groupsPath(configDir), settingsPath(configDir)]) {
     if (pathExists(path)) requireRegularReadableFile(path);
   }
+  const teamFiles = TEAM_HOST_FILES.filter(name => pathExists(join(configDir, name)));
+  for (const name of teamFiles) requireRegularReadableFile(join(configDir, name));
   const stored = loadStoredRegistry(configDir);
   const canonical = join(configDir, "vault.enc");
   const includeCanonical = existsSync(canonical) &&
@@ -197,6 +212,8 @@ export function backupSetup(configDir: string, targetPath: string): SetupBackupR
     for (const item of archives) {
       backupVault(item.entry.path, join(stage, item.backupPath));
     }
+    // The same exclusive 0600 byte copy as the archives.
+    for (const name of teamFiles) backupVault(join(configDir, name), join(stage, name));
     if (pathExists(targetPath)) throw new BlindDropError("VAULT_EXISTS");
     renameSync(stage, targetPath);
     published = true;
@@ -253,15 +270,19 @@ function validateSetupFolder(sourcePath: string): ValidatedSetup {
   if (settings.recentVaults.some(path => !allowedSettingsPaths.has(path))) {
     throw new BlindDropError("VAULT_INVALID");
   }
-  return { registry, connections, groups, settings, archives };
+  const teamFiles = TEAM_HOST_FILES.filter(name => pathExists(join(sourcePath, name)));
+  for (const name of teamFiles) requireRegularReadableFile(join(sourcePath, name));
+  return { registry, connections, groups, settings, archives, teamFiles };
 }
 
 /**
  * BlindDrop's own runtime entries, never part of a setup: the running app's
- * agent session file, and the integrations folder hosts load the staged
- * plugin from in place. Restore ignores and keeps them.
+ * agent session file, the integrations folder hosts load the staged plugin
+ * from in place, and a member's team file and its host-key file
+ * (src/team-client.ts), which belong to this machine. Restore ignores and
+ * keeps them, so a member who joined a team can still restore a personal setup.
  */
-const RUNTIME_ENTRIES = ["session.json", "integrations"];
+const RUNTIME_ENTRIES = ["session.json", "integrations", TEAM_CLIENT_FILE, TEAM_KNOWN_HOSTS_FILE];
 /**
  * The Mac app's sealed Touch ID and Without asking passphrases, never part
  * of a setup: backup's explicit file list leaves the file out, and restore
@@ -344,6 +365,7 @@ export function restoreSetup(configDir: string, sourcePath: string): SetupBackup
     });
 
     saveRegistry({ version: 1, vaults: restoredVaults }, stage);
+    for (const name of setup.teamFiles) backupVault(join(sourcePath, name), join(stage, name));
     writeConnections(connectionsPath(stage), setup.connections);
     writeGroups(stage, setup.groups);
     writeSettings(stage, {

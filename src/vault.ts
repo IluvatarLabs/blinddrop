@@ -26,7 +26,7 @@ import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 
 import { BlindDropError } from "./errors.js";
-import { DEFAULT_FIELD_ID, DEFAULT_VAULT_NAME } from "./references.js";
+import { DEFAULT_FIELD_ID, DEFAULT_VAULT_NAME, mapTlsReferences } from "./references.js";
 import type {
   Authentication,
   ClientTlsReferences,
@@ -500,13 +500,28 @@ const ModalTargetSchema = z
 // A recipe id doubles as a provider bundle's secret type, so it fits that pattern.
 const RECIPE_ID_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 
+// Mutual TLS is the certificate and key together, with an optional key
+// passphrase; `certificateAuthoritySecret` (0.7.1) adds a private CA for this
+// connection's requests. Either or both, never an empty object.
 const ClientTlsReferencesSchema = z
   .object({
-    certificateSecret: SecretReferenceSchema,
-    privateKeySecret: SecretReferenceSchema,
+    certificateSecret: SecretReferenceSchema.optional(),
+    privateKeySecret: SecretReferenceSchema.optional(),
     passphraseSecret: SecretReferenceSchema.optional(),
+    certificateAuthoritySecret: SecretReferenceSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((tls, context) => {
+    if ((tls.certificateSecret === undefined) !== (tls.privateKeySecret === undefined)) {
+      context.addIssue({ code: "custom", message: "a client certificate needs its private key" });
+    }
+    if (tls.passphraseSecret !== undefined && tls.certificateSecret === undefined) {
+      context.addIssue({ code: "custom", message: "a key passphrase needs a client certificate" });
+    }
+    if (tls.certificateSecret === undefined && tls.certificateAuthoritySecret === undefined) {
+      context.addIssue({ code: "custom", message: "TLS settings need a client certificate or a certificate authority" });
+    }
+  });
 
 const ConnectionSchema = z
   .object({
@@ -521,7 +536,8 @@ const ConnectionSchema = z
   })
   .strict()
   .superRefine((connection, context) => {
-    if (connection.auth.type === "none" && connection.tls === undefined) {
+    // A certificate authority is trust, not a credential.
+    if (connection.auth.type === "none" && connection.tls?.certificateSecret === undefined) {
       context.addIssue({ code: "custom", message: "unauthenticated connections need TLS credentials" });
     }
     if (connection.consent !== undefined &&
@@ -1060,11 +1076,7 @@ function migrateAuthentication(auth: Authentication): Authentication {
 }
 
 function migrateTls(tls: ClientTlsReferences): ClientTlsReferences {
-  return {
-    certificateSecret: migrateReference(tls.certificateSecret),
-    privateKeySecret: migrateReference(tls.privateKeySecret),
-    ...(tls.passphraseSecret === undefined ? {} : { passphraseSecret: migrateReference(tls.passphraseSecret) }),
-  };
+  return mapTlsReferences(tls, migrateReference);
 }
 
 /**

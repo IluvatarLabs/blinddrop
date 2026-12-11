@@ -8,6 +8,38 @@ Common problems organized by what you see.
 
 **Fix:** Install the [latest release](https://github.com/IluvatarLabs/blinddrop/releases/latest). To open an older release anyway, follow [Apple's instructions for opening an app from an unidentified developer](https://support.apple.com/en-us/102445): after attempting to open `BlindDrop.app`, open **System Settings → Privacy & Security**, scroll to Security, and click **Open Anyway**. Move `BlindDrop.app` into `/Applications` before opening it. If macOS blocks 0.7.0 or later, please report it on [Issues](https://github.com/IluvatarLabs/blinddrop/issues) with the message macOS shows.
 
+## BlindDrop says it did not start
+
+**What you see:** a box titled "BlindDrop did not start" (also printed to the terminal, if you started BlindDrop from one) that names an environment variable, a command-line switch or an IPC channel.
+
+**Cause:** From 0.7.1 BlindDrop does not start in three cases, on every system:
+
+- **`NODE_DEBUG`, `NODE_COMPILE_CACHE` or `ELECTRON_ENABLE_LOGGING` is set** in the environment it was started with, even to an empty value. Each is read before BlindDrop's own code runs: `NODE_DEBUG` would print requests, credentials included, to the program that started BlindDrop; `NODE_COMPILE_CACHE` would load BlindDrop's code from a folder that program chose; `ELECTRON_ENABLE_LOGGING` would print the window's address, which carries its access token.
+- **Its command line holds a switch it does not use**, anything starting with `-` or `--` (also `/` on Windows) other than BlindDrop's own `--vault`. Some switches would let the program that started BlindDrop debug it, log what it handles or send its window through a proxy, so BlindDrop accepts none it does not need.
+- **It was started through a Node.js IPC channel** (`NODE_CHANNEL_FD`, `NODE_UNIQUE_ID`), which would let the program that started it answer for every port BlindDrop listens on.
+
+Starting BlindDrop from Finder, the Dock, the app menu, a terminal, at login or through an agent does none of these. If you did not set the variable or add the switch yourself, a program on your account started BlindDrop with it.
+
+The IPC channel case is fixed by starting BlindDrop yourself, any of those ways, instead of through the program that started it.
+
+**Fix:** Start BlindDrop without the variable or switch named in the message.
+
+- **Mac:** remove the variable from your shell profile, or from `launchctl` (`launchctl unsetenv NODE_DEBUG`), or start BlindDrop from Finder or the Dock. Remove a switch from the script or command that starts it (for example `open -a BlindDrop --args …`).
+- **Linux:** remove the variable from your shell profile, `~/.profile`, `~/.config/environment.d/` and the user session (`systemctl --user unset-environment NODE_DEBUG`), then log out and back in. Remove a switch from the `.desktop` file or script that starts BlindDrop.
+- **Windows:** remove the variable in **Settings → System → About → Advanced system settings → Environment Variables** (user and system), then sign out and back in. Remove a switch from the shortcut's **Target** (right-click the shortcut → **Properties**).
+
+## Touch ID / Without asking turned off after the upgrade to 0.7.1
+
+**Cause:** On its first start, the signed 0.7.1 Mac app deletes the Keychain item an earlier version made, and then clears the passphrases sealed with it, which no longer open. An item an unsigned release made could be read by any program running that release's Electron; the next item is made under the signed app. A message lists the vaults it affected.
+
+**Fix:** Unlock each vault with its passphrase and turn **Touch ID** or **Without asking** back on in **Settings → Vaults → Unlock**. If macOS could not delete the item (for example while the keychain is locked), BlindDrop changes nothing, keeps Touch ID and Without asking working as before, and tries again at its next start.
+
+## BlindDrop 0.7.0 opens no vault after going back from 0.7.1
+
+**Cause:** A connection has a private certificate authority (**Trust a private certificate authority for this service**, `tls.certificateAuthoritySecret` in JSON), which 0.7.0 cannot read. 0.7.0 then cannot read the connections file at all, so every unlock fails with `STORAGE_ERROR` ("A local storage operation failed."). Nothing is lost.
+
+**Fix:** Reinstall 0.7.1. To go back to 0.7.0 anyway, first remove the certificate authority from each such connection in 0.7.1.
+
 ## Agent returns `VAULT_LOCKED` or timed out waiting for unlock
 
 **Cause:** The connection needs a vault that is currently locked, and the vault was not unlocked within the 20-second wait (or you cancelled the prompt).

@@ -34,9 +34,9 @@ Giving an agent an API key, in a `.env` file, a shell variable or a prompt, give
 
 **Desktop app (recommended).** Download it from the [latest release](https://github.com/IluvatarLabs/blinddrop/releases/latest). The app carries its own runtime, so it needs no Node.js, command-line tool or `PATH` setup.
 
-- **Mac (Apple silicon):** unzip `BlindDrop-darwin-arm64-0.7.0.zip`, move **BlindDrop.app** to Applications and open it, or install it with Homebrew: `brew install --cask iluvatarlabs/tap/blinddrop`. It is signed with Developer ID and notarized by Apple, and checks for updates itself.
-- **Linux (`x86_64`, early):** download `blinddrop_0.7.0_amd64.deb` and install it with `sudo apt install ./blinddrop_0.7.0_amd64.deb`. A portable `BlindDrop-linux-x64-0.7.0.zip` is also attached, but it does not start as downloaded on Ubuntu (seen on 26.04), so use the `.deb` there. Used so far on one Ubuntu 26.04 desktop (GNOME on Wayland) with Claude Code; [Install](guide/install.md#linux-desktop-app-deb--zip) lists what is not yet tested on Linux.
-- **Windows (`x64`, experimental):** a portable `BlindDrop-win32-x64-0.7.0.zip` that has never been run on Windows. There, agent apps get BlindDrop's tools without the guard hook that steers them away from BlindDrop's own files, and running programs through BlindDrop (`run --app`) is not available yet. Testers are welcome on [Issues](https://github.com/IluvatarLabs/blinddrop/issues).
+- **Mac (Apple silicon):** unzip `BlindDrop-darwin-arm64-0.8.0.zip`, move **BlindDrop.app** to Applications and open it, or install it with Homebrew: `brew install --cask iluvatarlabs/tap/blinddrop`. It is signed with Developer ID and notarized by Apple, and checks for updates itself.
+- **Linux (`x86_64`, early):** download `blinddrop_0.8.0_amd64.deb` and install it with `sudo apt install ./blinddrop_0.8.0_amd64.deb`. A portable `BlindDrop-linux-x64-0.8.0.zip` is also attached, but it does not start as downloaded on Ubuntu (seen on 26.04), so use the `.deb` there. Used so far on one Ubuntu 26.04 desktop (GNOME on Wayland) with Claude Code; [Install](guide/install.md#linux-desktop-app-deb--zip) lists what is not yet tested on Linux.
+- **Windows (`x64`, experimental):** a portable `BlindDrop-win32-x64-0.8.0.zip` that has never been run on Windows. There, agent apps get BlindDrop's tools without the guard hook that steers them away from BlindDrop's own files, and running programs through BlindDrop (`run --app`) is not available yet. Testers are welcome on [Issues](https://github.com/IluvatarLabs/blinddrop/issues).
 
 Each release lists the SHA-256 of its files in `SHA256SUMS.txt`. To check a download, put both in one folder and run `shasum -a 256 -c --ignore-missing SHA256SUMS.txt` there (on Linux, `sha256sum -c --ignore-missing SHA256SUMS.txt`).
 
@@ -47,10 +47,10 @@ Then:
 3. **Connect your agent app** in **Settings → Sessions**: **Install** for Claude Code, Codex, Grok Build or Gemini CLI, or **Copy MCP settings** for another app. Claude Code and Codex have been used with BlindDrop in real sessions on the Mac, and Claude Code on Linux; the others have not yet.
 4. **Ask your agent** to use the connection by name. If its vault is locked, BlindDrop brings up the unlock and the agent's call waits up to 20 seconds; after that the agent gets `VAULT_LOCKED` and tries again later. If you have not added a service yet, the agent can ask BlindDrop to open the form for it.
 
-**Command-line package (optional, Mac and Linux).** It needs Node.js 22.13 or later on the 22.x line, or 23.5 or later, and npm. Download `blinddrop-0.7.0.tgz` from the release and install it by its path:
+**Command-line package (optional, Mac and Linux).** It needs Node.js 22.13 or later on the 22.x line, or 23.5 or later, and npm. Download `blinddrop-0.8.0.tgz` from the release and install it by its path:
 
 ```sh
-npm install --global --prefix "$HOME/.local" ./blinddrop-0.7.0.tgz
+npm install --global --prefix "$HOME/.local" ./blinddrop-0.8.0.tgz
 export PATH="$HOME/.local/bin:$PATH"
 blinddrop --help
 ```
@@ -77,6 +77,7 @@ From a test run with a disposable key against a local server, as the test script
 - **[Unlocking and locking](guide/unlocking-and-locking.md):** several vaults with their own passphrases; optional Touch ID on a Mac (not yet tried with a real fingerprint) or no prompt at all (**Without asking**); and locking on sleep, idle or, on Mac and Windows, screen lock.
 - **[OAuth sign-ins](guide/oauth.md):** **Save and connect** runs the provider's browser sign-in and keeps the refresh token in your vault.
 - **[Backup and recovery](guide/backup-and-recovery.md):** back up your whole setup, restore it on a new machine, or export one encrypted vault. Activity records requests without keys or request bodies.
+- **[BlindDrop Team (optional)](guide/team.md):** join a self-hosted team host from **Settings → Team** (or `blinddrop team join`) so teammates and CI jobs use shared connections without holding keys.
 
 ## What it does not do
 
@@ -97,9 +98,9 @@ See [what BlindDrop does not protect against](guide/overview.md#what-blinddrop-d
 
 ## Documentation
 
-- [User guide](guide/README.md): [overview](guide/overview.md), [install](guide/install.md), [quick start](guide/quick-start.md), [adding services](guide/services.md), [agent apps](guide/agent-apps.md), [programs and SDKs](guide/programs-and-sdks.md), [unlocking and locking](guide/unlocking-and-locking.md), [OAuth](guide/oauth.md), [backup and recovery](guide/backup-and-recovery.md), [troubleshooting](guide/troubleshooting.md), [reference](guide/reference.md) and [how BlindDrop compares](guide/comparison.md). In a checkout, `npm run docs` shows it as a local web page.
+- [User guide](guide/README.md): [overview](guide/overview.md), [install](guide/install.md), [quick start](guide/quick-start.md), [adding services](guide/services.md), [agent apps](guide/agent-apps.md), [programs and SDKs](guide/programs-and-sdks.md), [unlocking and locking](guide/unlocking-and-locking.md), [OAuth](guide/oauth.md), [backup and recovery](guide/backup-and-recovery.md), [BlindDrop Team](guide/team.md), [troubleshooting](guide/troubleshooting.md), [reference](guide/reference.md) and [how BlindDrop compares](guide/comparison.md). In a checkout, `npm run docs` shows it as a local web page.
 - [Client guide](CLIENTS.md), [configuration reference](CONFIGURATION.md), [plugin](plugin/README.md), [desktop app](desktop/README.md), [Fly.io](FLY.md) and [OAuth](OAUTH.md) references.
-- [Changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md) and [security policy](SECURITY.md).
+- [Changelog](CHANGELOG.md), [privacy](PRIVACY.md), [contributing](CONTRIBUTING.md) and [security policy](SECURITY.md).
 
 ## License
 

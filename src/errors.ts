@@ -21,6 +21,7 @@ const messages = {
   TIMEOUT: "The request timed out. Its upstream outcome may be unknown.",
   UPSTREAM_ERROR: "The upstream request failed. Its outcome may be unknown.",
   BUSY: "The session has reached its concurrent request limit.",
+  HOST_UNREACHABLE: "The team host cannot be reached. The request was not sent.",
   PORT_UNAVAILABLE: "The requested local port is unavailable.",
   STORAGE_ERROR: "A local storage operation failed.",
   INPUT_UNAVAILABLE: "Owner input is unavailable. Use a terminal or an inherited input descriptor.",
@@ -29,9 +30,15 @@ const messages = {
 
 export type ErrorCode = keyof typeof messages;
 
+/** Static refusal message for an active team member refused solely because the host's license lapsed. */
+export const LICENSE_LAPSED_MESSAGE = "The team host's license has lapsed.";
+
 export class BlindDropError extends Error {
-  constructor(public readonly code: ErrorCode) {
-    super(messages[code]);
+  constructor(
+    public readonly code: ErrorCode,
+    message?: typeof LICENSE_LAPSED_MESSAGE
+  ) {
+    super(message ?? messages[code]);
     this.name = "BlindDropError";
   }
 }

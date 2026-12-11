@@ -100,7 +100,7 @@ All broker errors return static `error.code` and `error.message` fields (with MC
 | `SESSION_CLOSED` | 410 | Session closed or request cancelled |
 | `REQUEST_TOO_LARGE` | 413 | Request exceeded size limit |
 | `VAULT_LOCKED` | 423 | A vault required by the call is locked; unlock was requested and nothing was sent upstream |
-| `BUSY` | 429 | Concurrent request cap (4) reached, or setup backup is in progress |
+| `BUSY` | 429 | Concurrent request cap reached (4 single-user; on a team host, 4 per member and 32 host total), or setup backup is in progress |
 | `STORAGE_ERROR` | 500 | Local file read/write failed |
 | `INPUT_UNAVAILABLE` | 500 | No terminal or inherited descriptor available for owner input |
 | `VAULT_INVALID` | 502 | Vault file or backup folder is damaged or unsupported |
@@ -111,6 +111,7 @@ All broker errors return static `error.code` and `error.message` fields (with MC
 | `UNSUPPORTED_RESPONSE` | 502 | Unsupported content encoding, invalid UTF-8 in default mode, non-JSON Modal result, or OAuth token response without a refresh token |
 | `UPSTREAM_ERROR` | 502 | Upstream transport or server failure; outcome may be unknown |
 | `INTERNAL_ERROR` | 502 | Unexpected internal failure |
+| `HOST_UNREACHABLE` | 503 | A member's BlindDrop could not reach its team host (no answer from the host's own listener through the HTTPS address or SSH forward); the request was not sent |
 | `TIMEOUT` | 504 | Request exceeded its timeout; upstream outcome may be unknown |
 
 ## CLI commands
@@ -136,8 +137,9 @@ Global options (placed **before** the subcommand):
 | `blinddrop list` | Print owner-visible secret and connection metadata as JSON (never secret values) |
 | `blinddrop serve --allow <name> [--http] [--port <port>] [--ttl <sec>] [--session-file <path>]` | Serve one finite MCP session (stdio by default, or Streamable HTTP + SDK with `--http`). Repeat `--allow` for multiple connections. `--ttl`: `1`–`86400` (default `3600`) |
 | `blinddrop ui [--port <port>] [--no-browser]` | Start the owner web UI and local agent endpoint on loopback (`--port` default `0`) |
-| `blinddrop agent` | Stdio MCP server that forwards tool calls to the running app or `blinddrop ui` |
-| `blinddrop run [--app] [--base-url-env <name>] [--api-key-env <name>] [--port <port>] [--ttl <sec>] <connection> -- <command> [args...]` | Run a command with `BLINDDROP_BASE_URL` and `BLINDDROP_TOKEN`. With `--app`, uses the running app without prompting (`--port` and `--ttl` not allowed) |
+| `blinddrop agent [--team]` | Stdio MCP server that forwards tool calls to the running app or `blinddrop ui`; with `--team`, to the joined team host (see [BlindDrop Team](team.md)) |
+| `blinddrop team join [--ssh-key <file>]` | Join a team host with the invite read at a hidden prompt or from standard input, never from an argument. `--ssh-key` names a CI job's SSH key on the SSH route |
+| `blinddrop run [--app] [--team] [--base-url-env <name>] [--api-key-env <name>] [--port <port>] [--ttl <sec>] <connection> -- <command> [args...]` | Run a command with `BLINDDROP_BASE_URL` and `BLINDDROP_TOKEN`. With `--app`, uses the running app without prompting (`--port` and `--ttl` not allowed). With `--app --team`, uses the joined team host: the command gets a token for that one connection, valid only while it runs, never the member's pass |
 
 ## Settings fields
 
@@ -148,16 +150,18 @@ Stored in `~/.config/blinddrop/settings.json` (mode `0600`):
 | `appearance` | `"system"` \| `"light"` \| `"dark"` (default `"system"`) | Page and native Mac appearance |
 | `sessionPort` | integer `1`–`65535` (random `49152`–`65535` on first use) | Preferred loopback port for app and CLI HTTP sessions; advances if occupied |
 | `sessionFile` | boolean (default `true`) | **Agent access:** publish `session.json` while the app or `ui` runs |
-| `lockOnSleep` | boolean (default `true`) | *Mac app:* default lock on sleep |
-| `lockOnScreenLock` | boolean (default `false`) | *Mac app:* default lock on screen lock |
-| `idleLockMinutes` | `0`, `1`, `5`, `15`, `30`, or `60` (default `0` / Off) | *Mac app:* default system-idle lock timeout |
-| `vaultLockPolicies` | map of vault name → `{ lockOnSleep, lockOnScreenLock, idleLockMinutes }` (default `{}`) | *Mac app:* per-vault automatic locking overrides (max 256 entries) |
-| `openAtLogin` | boolean (default `false`) | *Mac app:* start BlindDrop at login |
-| `showDockIcon` | boolean (default `true`) | *Mac app:* show Dock icon (hiding it switches to menu-bar-only mode and hides the macOS app menu bar; use the Settings gear button, `⌘,`, or right-click the menu-bar icon) |
+| `lockOnSleep` | boolean (default `true`) | *Desktop app:* default lock on sleep |
+| `lockOnScreenLock` | boolean (default `false`) | *Desktop app (macOS and Windows):* default lock on screen lock |
+| `idleLockMinutes` | `0`, `1`, `5`, `15`, `30`, or `60` (default `0` / Off) | *Desktop app:* default system-idle lock timeout |
+| `vaultLockPolicies` | map of vault name → `{ lockOnSleep, lockOnScreenLock, idleLockMinutes }` (default `{}`) | *Desktop app:* per-vault automatic locking overrides (max 256 entries; `lockOnScreenLock` applies on macOS and Windows) |
+| `openAtLogin` | boolean (default `false`) | *Desktop app:* start BlindDrop at login |
+| `showDockIcon` | boolean (default `true`) | *macOS only:* show Dock icon (hiding it switches to menu-bar-only mode and hides the macOS app menu bar; use the Settings gear button, `⌘,`, or right-click the menu-bar icon) |
 | `lastVault` | path \| `null` | Vault selected on the next Unlock screen |
 | `recentVaults` | string[] (max 10, newest first) | Recent vaults list on the Welcome screen |
 | `lastBackupAt` | ISO timestamp \| `null` | Timestamp shown under **Last vault export** |
 | `ui` | object (max 4 KiB) | Owner page view state |
+
+In signed macOS builds, **Settings → General → Update automatically** (default on) is stored separately in Electron's `userData/updater.json` (mode `0600`), outside `settings.json`.
 
 ## Keyboard shortcuts
 
@@ -188,7 +192,7 @@ Stored in `~/.config/blinddrop/settings.json` (mode `0600`):
 | Response size (compressed and decompressed) | 4 MiB | 64 MiB |
 | Headers size | 16 KiB | 16 KiB |
 | Timeout per operation | 30 seconds | 10 minutes |
-| Concurrent operations per session | 4 | 4 |
+| Concurrent operations | 4 (team host: 4 per member, 32 host total) | 4 (team host: 4 per member, 32 host total) |
 | Redirects | Returned to caller without following | Rejected (`DESTINATION_DENIED`) |
 | Content encodings decoded | identity, gzip, deflate, Brotli | identity, gzip, deflate, Brotli |
 | Cookies and trailers | Stripped | Stripped |

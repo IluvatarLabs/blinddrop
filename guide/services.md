@@ -162,10 +162,25 @@ Supported authentication types:
 
 BlindDrop supplies or overrides those top-level JSON fields on every agent request.
 
-### Mutual TLS and private origins
+### Mutual TLS, private CAs and private origins
 
-- **Mutual TLS:** Add a top-level `tls` object (`certificateSecret`, `privateKeySecret`, and optional `passphraseSecret`) to any connection definition. Store PEM values in multiline secret fields. TLS composes with any HTTP auth type (or `"auth": { "type": "none" }`).
-- **Private or localhost HTTPS endpoints:** Set `"allowPrivate": true` (or `--allow-private` on the CLI). TLS certificate verification stays enabled; for a private CA, configure Node's `NODE_EXTRA_CA_CERTS`.
+- **Mutual TLS:** Add a top-level `tls` object (`certificateSecret` and `privateKeySecret` together, and optional `passphraseSecret`) to any connection definition. Store PEM values in multiline secret fields. TLS composes with any HTTP auth type (or `"auth": { "type": "none" }`).
+- **Private certificate authority:** For a service whose HTTPS certificate is signed by your own or your organization's CA, turn on **Trust a private certificate authority for this service** in the connection sheet and paste the CA certificate (PEM text, one or more certificates). In a JSON definition, store it in a multiline secret field and reference it as `certificateAuthoritySecret` in the connection's `tls` object, on its own or beside the mutual TLS fields. That connection trusts the usual public roots plus your CA; no other connection trusts it, and certificate verification stays on. It covers the connection's API requests and its OAuth or JWT token requests, including the token exchange after **Save and connect**; the sign-in page itself opens in your browser, which uses your system's trust. A CA is not a credential, so `"auth": { "type": "none" }` still needs the mutual TLS fields. If the secret is missing or holds no readable certificate, requests fail instead of falling back to the public roots alone.
+- **Private or localhost HTTPS endpoints:** Set `"allowPrivate": true` (or `--allow-private` on the CLI). TLS certificate verification stays enabled.
+
+For example, an internal API on a private address, signed by your own CA:
+
+```json
+{
+  "origin": "https://api.internal.example",
+  "allowPrivate": true,
+  "enabled": true,
+  "auth": { "type": "bearer", "secret": "default#internal-api#token" },
+  "tls": { "certificateAuthoritySecret": "default#internal-ca#certificate" }
+}
+```
+
+From 0.7.1 the desktop app ignores Node's `NODE_EXTRA_CA_CERTS` variable, so set a private CA on the connection as above. A Modal connection has no such setting, so in the desktop app a Modal Function behind a TLS-inspecting proxy or a private CA cannot be reached. Programs an agent starts with `run --app` no longer receive `NODE_EXTRA_CA_CERTS` or `NODE_OPTIONS` from the environment; give one program its CA on its own command line: `run --app CONNECTION -- env NODE_EXTRA_CA_CERTS=/path/to/ca.pem COMMAND`. The CLI installed from the release tarball runs under your own Node.js, which still honours the variable; a connection with `certificateAuthoritySecret` uses the public roots plus its own CA instead.
 
 ## Modal Functions
 

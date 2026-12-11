@@ -877,6 +877,7 @@ body.app .mac-window.unlock { overflow: auto; }
       <button type="button" class="pref-tab" role="tab" data-tab="security" id="tab-security"><i data-icon="lock"></i>Security</button>
       <button type="button" class="pref-tab" role="tab" data-tab="sessions"><i data-icon="play"></i>Sessions</button>
       <button type="button" class="pref-tab" role="tab" data-tab="vault"><i data-icon="key"></i>Vaults</button>
+      <button type="button" class="pref-tab" role="tab" data-tab="team" id="tab-team"><i data-icon="person"></i>Team</button>
       <button type="button" class="pref-tab" role="tab" data-tab="advanced"><i data-icon="terminal"></i>Advanced</button>
     </div>
     <div class="pref-body">
@@ -884,6 +885,7 @@ body.app .mac-window.unlock { overflow: auto; }
         <div class="pref-row"><span class="lbl">Appearance</span><div class="opts"><div class="seg" role="radiogroup"><button type="button" data-theme-set="system" role="radio">System</button><button type="button" data-theme-set="light" role="radio"><i data-icon="sun"></i>Light</button><button type="button" data-theme-set="dark" role="radio"><i data-icon="moon"></i>Dark</button></div></div></div>
         <div class="pref-row app-only" id="row-startup"><span class="lbl">Startup</span><div class="opts"><label class="opt"><button type="button" role="switch" aria-checked="false" aria-label="Open at login" data-setting="openAtLogin"></button><span>Open at login</span></label></div></div>
         <div class="pref-row app-only mac-only" id="row-dock"><span class="lbl">Dock</span><div class="opts"><label class="opt"><button type="button" role="switch" aria-checked="true" aria-label="Show Dock icon" data-setting="showDockIcon"></button><span>Show Dock icon</span></label><span class="desc">Hiding the Dock icon keeps BlindDrop in the menu bar only; macOS hides the app menu bar while it is off.</span></div></div>
+        <div class="pref-row" id="row-updates" hidden><span class="lbl">Updates</span><div class="opts"><label class="opt"><button type="button" role="switch" aria-checked="true" aria-label="Update automatically" id="setting-auto-update"></button><span>Update automatically</span></label><span class="desc">Checks daily for signed updates and installs them when you quit. When off, use BlindDrop → Check for Updates… manually.</span></div></div>
       </div>
       <div data-panel="security" hidden id="panel-security">
         <div class="pref-row"><span class="lbl">App defaults</span><div class="opts"><label class="opt app-only" for="idle-lock-minutes"><span>After</span><select class="select" id="idle-lock-minutes" aria-label="Lock after inactivity"><option value="0">Off</option><option value="1">1 minute idle</option><option value="5">5 minutes idle</option><option value="15">15 minutes idle</option><option value="30">30 minutes idle</option><option value="60">1 hour idle</option></select></label><label class="opt"><button type="button" role="switch" aria-checked="true" aria-label="Lock on sleep" data-setting="lockOnSleep"></button><span id="sleep-label">When the Mac sleeps</span></label><label class="opt screen-lock-opt"><button type="button" role="switch" aria-checked="false" aria-label="Lock on screen lock" data-setting="lockOnScreenLock"></button><span>When the screen locks</span></label></div></div>
@@ -897,6 +899,10 @@ body.app .mac-window.unlock { overflow: auto; }
       </div>
       <div data-panel="vault" hidden>
         <div id="vaults-panel"></div>
+      </div>
+      <div data-panel="team" hidden>
+        <div class="pref-row" id="team-join-row"><span class="lbl">Invite</span><div class="opts"><div class="opt"><input class="input mono" type="password" id="team-invite" style="flex:1;min-width:0" autocomplete="off" spellcheck="false" aria-label="Team invite" placeholder="Paste the invite"><button type="button" class="btn btn-sm" data-action="team-join" id="team-join">Join</button></div><span class="desc" id="team-join-desc">Paste the invite your team admin sent. BlindDrop checks it with the team host, keeps it on this computer and adds the team's server to your agent apps.</span><span class="err form-error" id="team-err" hidden></span></div></div>
+        <div id="team-joined"></div>
       </div>
       <div data-panel="advanced" hidden>
         <div class="pref-row"><span class="lbl">Session file</span><div class="opts"><span class="mono" id="session-file-line"></span></div></div>
@@ -1214,6 +1220,9 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
   FK.TLSSPEC = [{ key: 'certificateSecret', field: 'certificate', label: 'Client certificate (PEM)', masked: false, multiline: true, type: 'tls' },
                 { key: 'privateKeySecret', field: 'private_key', label: 'Private key (PEM)', masked: true, multiline: true, type: 'tls' },
                 { key: 'passphraseSecret', field: 'passphrase', label: 'Key passphrase', masked: true, type: 'tls', optional: true }];
+  /* A private certificate authority: its own toggle, because it works with or without a client certificate. */
+  FK.CASPEC = { key: 'certificateAuthoritySecret', field: 'ca_certificate', label: 'Certificate authority (PEM)', masked: false, multiline: true, type: 'custom' };
+  FK.TLS_SLOTS = FK.TLSSPEC.concat([FK.CASPEC]);
 
   /* ── vault-qualified references: vault#secret#field ── */
   FK.DEFAULT_FIELD = 'value';
@@ -1248,7 +1257,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     const a = c.auth || {}, dv = c.vault, out = [];
     (FK.SLOTSPEC[a.type] || []).forEach(spec => { const rs = a[spec.key]; if (rs != null && rs !== '') out.push({ label: spec.label, spec, ref: FK.parseRef(rs, dv), refStr: rs, optional: !!spec.optional }); });
     if (a.type === 'bindings') (a.bindings || []).forEach((b, i) => { if (b.secret) out.push({ label: bindLabel(b), spec: { key: 'b' + i, field: FK.slugField(b), masked: true, type: 'custom' }, ref: FK.parseRef(b.secret, dv), refStr: b.secret, optional: false }); });
-    if (c.tls) FK.TLSSPEC.forEach(spec => { const rs = c.tls[spec.key]; if (rs != null && rs !== '') out.push({ label: spec.label, spec, ref: FK.parseRef(rs, dv), refStr: rs, optional: !!spec.optional }); });
+    if (c.tls) FK.TLS_SLOTS.forEach(spec => { const rs = c.tls[spec.key]; if (rs != null && rs !== '') out.push({ label: spec.label, spec, ref: FK.parseRef(rs, dv), refStr: rs, optional: !!spec.optional }); });
     return out;
   };
   FK.slotLabel = function (slot) {
@@ -1268,7 +1277,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       modal: 'Modal Function' + (c.modal ? ' · ' + c.modal.app + ' / ' + c.modal.function : ''),
       bindings: 'Custom placement · ' + (a.bindings || []).length + ((a.bindings || []).length === 1 ? ' field' : ' fields')
     }[a.type] || a.type;
-    return base + (c.tls && a.type !== 'none' ? ' + client certificate' : '');
+    return base + (c.tls && c.tls.certificateSecret && a.type !== 'none' ? ' + client certificate' : '') + (c.tls && c.tls.certificateAuthoritySecret ? ' + private CA' : '');
   };
 
   FK.chipKnown = new Set();
@@ -1316,7 +1325,8 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     if (a.type === 'bindings') (a.bindings || []).forEach(b => { const v = E(b.prefix || '') + FK.chip(b.secret, cv) + E(b.suffix || ''); if (b.in === 'path') pre += v; else if (b.in === 'header') lines.push(E(b.name) + ': ' + v); else if (b.in === 'query') q += (q || path.includes('?') ? '&' : '?') + E(b.name) + '=' + v; else lines.push('{ "' + E(b.name) + '": ' + v + ' }'); });
     if (a.type === 'oauth2' || a.type === 'jwt-bearer') lines.push('Authorization: Bearer <span class="secret-chip derived">' + FK.icon('refresh') + 'access token</span>');
     if (a.type === 'aws-sigv4') lines.push('Authorization: AWS4-HMAC-SHA256 Credential=' + FK.chip(a.accessKeyIdSecret, cv) + '/' + E(a.region || '') + '/' + E(a.service || '') + '/aws4_request, Signature=<span class="secret-chip derived">' + FK.icon('signature') + 'computed</span>');
-    if (c.tls) lines.push('TLS client certificate: ' + FK.chip(c.tls.certificateSecret, cv));
+    if (c.tls && c.tls.certificateSecret) lines.push('TLS client certificate: ' + FK.chip(c.tls.certificateSecret, cv));
+    if (c.tls && c.tls.certificateAuthoritySecret) lines.push('Trusted certificate authority: ' + FK.chip(c.tls.certificateAuthoritySecret, cv));
     const first = E(method) + ' ' + E(c.origin) + pre + E(path) + q;
     return '<div class="req"><div class="req-row"><span class="req-who">Agent sends</span><code>' + E(method + ' ' + path) + headers.concat(body).map(l => '<br>' + l).join('') + '</code></div><div class="req-row"><span class="req-who">BlindDrop sends</span><code>' + first + headers.concat(lines, body).map(l => '<br>' + l).join('') + '</code></div>' + guideNotes(g) + (extra || '') + '</div>';
   };
@@ -1477,7 +1487,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       const gs = new Set((list.groups || []).filter(g => typeof g === 'string' && g));
       FK.connections.forEach(c => c.groups.forEach(g => gs.add(g)));
       FK.groups = [...gs].sort().map(g => ({ id: g, name: g }));
-      FK.events = (activity.events || []).map(e => ({ t: new Date(e.timestamp), conn: e.connection, outcome: e.outcome, code: e.code, httpStatus: e.httpStatus, grant: e.grantId, vault: e.vault, tool: e.tool || null }));
+      FK.events = (activity.events || []).map(e => ({ t: new Date(e.timestamp), conn: e.connection, outcome: e.outcome, code: e.code, httpStatus: e.httpStatus, grant: e.grantId, vault: e.vault, tool: e.tool || null, member: e.member ? e.member.name : (e.members && e.members.length ? e.members.map(m => m.name).join(', ') : null), refusal: !!e.refusal, count: e.count || null }));
     } else { FK.connections = []; FK.secretsByVault = {}; FK.secretList = []; FK.groups = []; FK.events = []; }
     FK.applyTheme(); FK.chromeState(); void bridge().catch(() => { }); FK.render(); if (FK.renderLockedRequest) FK.renderLockedRequest(); showRequest();
   }
@@ -1635,6 +1645,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     + '<div class="f"><div class="f" id="cs-auth-wrap"><span class="lbl">How does this API take the credential?</span><div class="auth-grid" id="cs-auth">' + AUTH.map(a => '<button type="button" class="auth-opt" data-auth="' + a[0] + '"><b>' + a[1] + '</b><span>' + a[2] + '</span></button>').join('') + '</div><button type="button" class="disclosure" id="cs-more-btn" aria-expanded="false">' + FK.icon('chevron') + 'More ways</button><div class="auth-grid" id="cs-auth-more" hidden>' + AUTH_MORE.map(a => '<button type="button" class="auth-opt" data-auth="' + a[0] + '"><b>' + a[1] + '</b><span>' + a[2] + '</span></button>').join('') + '</div></div><div class="guide-row" id="cs-guide-wrap" hidden><span class="desc" id="cs-template-guide"></span><a class="key-link" id="cs-key-url" target="_blank" rel="noopener noreferrer" hidden>Get a key<i data-icon="external"></i></a></div></div>'
     + '<div class="f"><div id="cs-fields" class="stackv"></div><span class="err" id="cs-fields-err" hidden></span></div><div class="f"><div class="secret-destination"><div><span class="lbl">Credentials</span><span class="desc">Choose a stored secret or enter a new name.</span></div><label for="cs-vault">New secrets in <select class="select" id="cs-vault" aria-label="New secrets in"></select></label></div><div class="pref-inline" id="cs-bundle-wrap" hidden><label class="slot-cap" for="cs-bundle">Use existing bundle</label><select class="select" id="cs-bundle" aria-label="Use existing bundle"></select></div><div id="cs-slots" class="stackv"></div><span class="err" id="cs-slot-err" hidden></span></div>'
     + '<label class="check" id="cs-tls-wrap"><input type="checkbox" id="cs-tls"> Also present a client certificate (mutual TLS)</label>'
+    + '<label class="check" id="cs-ca-wrap"><input type="checkbox" id="cs-ca"> Trust a private certificate authority for this service</label>'
     + '<div class="f"><span class="lbl">Request</span><div class="preview-box" id="cs-preview"></div></div><div class="f"><span class="lbl">Groups</span><div class="chips" id="cs-groups"></div></div>'
     + '<span class="dialog-text" id="cs-status" role="status" hidden></span><span class="err form-error" id="cs-save-err" role="alert" tabindex="-1" hidden></span>'
     + '</div><div class="sheet-foot"><button type="button" class="btn" data-action="cs-cancel">Cancel</button><button type="button" class="btn btn-primary" data-action="cs-save" id="cs-save">Add connection</button></div></dialog>'
@@ -1901,9 +1912,10 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       $$('#cs-modal-seg button').forEach(b => { const on = b.dataset.value === value; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); b.hidden = !on && !FK.recipeById(b.dataset.value); });
       $('#cs-modal-help').textContent = modal ? 'Invokes one deployed Function with your Modal account token (token ID and token secret).' : 'Calls a Modal web endpoint with a Proxy Token. Proxy Tokens are different credentials from account tokens.';
     }
-    if (modal) { $('#cs-origin').value = MODAL_ORIGIN; D.tlsOn = false; }
+    if (modal) { $('#cs-origin').value = MODAL_ORIGIN; D.tlsOn = false; D.caOn = false; }
     $('#cs-origin').readOnly = modal;
     $('#cs-tls-wrap').hidden = modal;
+    $('#cs-ca-wrap').hidden = modal;
     const keyUrl = validKeyUrl(rec);
     $('#cs-template-guide').textContent = D.guide || '';
     $('#cs-template-guide').hidden = !D.guide;
@@ -1916,8 +1928,10 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     const scopes = [];
     authSpecs().forEach(sp => scopes.push(slotRow('auth', sp)));
     if (D.tlsOn) tlsSpecs().forEach(sp => scopes.push(slotRow('tls', sp)));
+    if (D.caOn) scopes.push(slotRow('tls', FK.CASPEC));
     $('#cs-slots').innerHTML = scopes.join('') + (!scopes.length && D.type !== 'bindings' ? '<div class="slot-cap">This kind has no HTTP credential; turn on the client certificate below.</div>' : '') + (D.type === 'bindings' ? '<div class="slot-cap">Set next to each field above.</div>' : '');
     $('#cs-tls').checked = D.tlsOn;
+    $('#cs-ca').checked = D.caOn;
     if (D.type === 'none' && !D.tlsOn) { D.tlsOn = true; return renderTypeParts(); }
     FK.hydrateIcons($('#conn-sheet')); preview();
   }
@@ -1957,9 +1971,10 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       const r = put(b, spec);
       return b.in === 'path' ? { in: 'path', prefix: b.prefix || '', secret: r || '', ...(b.suffix ? { suffix: b.suffix } : {}) } : { in: b.in, name: b.name || '', secret: r || '', ...(b.prefix ? { prefix: b.prefix } : {}), ...(b.suffix ? { suffix: b.suffix } : {}) };
     });
-    const withTls = D.tlsOn && D.type !== 'modal';
+    const withTls = D.tlsOn && D.type !== 'modal', withCa = D.caOn && D.type !== 'modal';
     if (withTls) tlsSpecs().forEach(sp => { const r = put(D.slots['tls:' + sp.key], sp); if (r) tls[sp.key] = r; });
-    return { auth, tls: withTls ? tls : null, secrets, known };
+    if (withCa) { const r = put(D.slots['tls:' + FK.CASPEC.key], FK.CASPEC); if (r) tls[FK.CASPEC.key] = r; }
+    return { auth, tls: withTls || withCa ? tls : null, secrets, known };
   }
   /* Mirrors recipeCompatible in src/recipes.ts, so the sheet previews the guidance the saved details and list_connections will give. */
   const BINDING_KEYS = ['in', 'name', 'prefix', 'suffix'];
@@ -2001,7 +2016,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     const r = collect(); FK.chipKnown = r.known;
     const modal = D.type === 'modal';
     const origin = modal ? MODAL_ORIGIN : ($('#cs-origin').value.trim() || 'https://api.example.com').replace(/\/+$/, '');
-    const c = { name: $('#cs-name').value.trim() || '<name>', vault: D.vault, origin, auth: r.auth, tls: r.tls && r.tls.certificateSecret ? r.tls : null, modal: modal ? { ...D.modal } : null };
+    const c = { name: $('#cs-name').value.trim() || '<name>', vault: D.vault, origin, auth: r.auth, tls: r.tls && Object.keys(r.tls).length ? r.tls : null, modal: modal ? { ...D.modal } : null };
     const rec = recipeFor();
     // An origin still waiting for its template inputs is unfinished, not incompatible; it cannot be saved yet.
     const unfinished = !!(rec && rec.originTemplate) && /\{(region|account|bucket)\}/.test(origin);
@@ -2035,7 +2050,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     const a = conn.auth || {};
     (FK.SLOTSPEC[a.type] || []).forEach(sp => { const rs = a[sp.key]; if (rs) { const ref = FK.parseRef(rs, conn.vault); slots['auth:' + sp.key] = { vault: ref.vault, secret: ref.secret, field: ref.field || sp.field, value: '', touched: true }; } });
     if (a.type === 'bindings') (a.bindings || []).forEach(b => { const ref = b.secret ? FK.parseRef(b.secret, conn.vault) : { vault: conn.vault, secret: '' }; bindings.push({ ...b, vault: ref.vault, secret: ref.secret, field: ref.field || FK.slugField(b), value: '' }); });
-    if (conn.tls) FK.TLSSPEC.forEach(sp => { const rs = conn.tls[sp.key]; if (rs) { const ref = FK.parseRef(rs, conn.vault); slots['tls:' + sp.key] = { vault: ref.vault, secret: ref.secret, field: ref.field || sp.field, value: '', touched: true }; } });
+    if (conn.tls) FK.TLS_SLOTS.forEach(sp => { const rs = conn.tls[sp.key]; if (rs) { const ref = FK.parseRef(rs, conn.vault); slots['tls:' + sp.key] = { vault: ref.vault, secret: ref.secret, field: ref.field || sp.field, value: '', touched: true }; } });
     return { slots, bindings };
   }
   function openConn(conn, recipe, options) {
@@ -2044,7 +2059,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     const bundle = options && options.bundle;
     const first = conn ? FK.slots(conn)[0] : null;
     const cv = (bundle && bundle.vault) || (first ? first.ref.vault : null) || (uv[0] ? uv[0].name : (FK.defaultVault() || {}).name);
-    D = { editing: conn || null, type: conn ? conn.auth.type : 'bearer', vault: cv, auth: {}, tlsOn: !!(conn && conn.tls), bindings: [newBinding(cv)], groups: new Set(conn ? conn.groups : []), slots: {}, keepKeys: new Set(), recipe: null, recipeObj: null, guide: '', consent: null, redirectPort: '', modal: { app: '', function: '', environment: '', usage: '' }, account: '', bucket: '', literalClientId: false, originEdited: !!conn, nameAuto: false, bundleRef: first ? { vault: first.ref.vault, secret: first.ref.secret } : null, bundleChoice: '', saved: [], connSaved: '', busy: false, phase: 'edit', oauth: null };
+    D = { editing: conn || null, type: conn ? conn.auth.type : 'bearer', vault: cv, auth: {}, tlsOn: !!(conn && conn.tls && conn.tls.certificateSecret), caOn: !!(conn && conn.tls && conn.tls.certificateAuthoritySecret), bindings: [newBinding(cv)], groups: new Set(conn ? conn.groups : []), slots: {}, keepKeys: new Set(), recipe: null, recipeObj: null, guide: '', consent: null, redirectPort: '', modal: { app: '', function: '', environment: '', usage: '' }, account: '', bucket: '', literalClientId: false, originEdited: !!conn, nameAuto: false, bundleRef: first ? { vault: first.ref.vault, secret: first.ref.secret } : null, bundleChoice: '', saved: [], connSaved: '', busy: false, phase: 'edit', oauth: null };
     /* Opened for an agent's request: its reason stays in view, as text. The sheet is the owner's and reports nothing back. */
     const request = options && options.request;
     $('#cs-request').hidden = !request;
@@ -2110,7 +2125,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       adoptTemplate(rec, true);
       return;
     }
-    D.type = auth.type; D.auth = clone(auth); D.slots = {}; D.keepKeys = new Set(); D.bundleRef = null; D.tlsOn = false; D.literalClientId = false;
+    D.type = auth.type; D.auth = clone(auth); D.slots = {}; D.keepKeys = new Set(); D.bundleRef = null; D.tlsOn = false; D.caOn = false; D.literalClientId = false;
     D.recipe = custom ? null : rec.id; D.recipeObj = custom ? null : rec; D.guide = (rec && rec.guide) || '';
     D.consent = !custom && rec.consent ? consentOf(rec) : null; D.redirectPort = ''; D.account = ''; D.bucket = '';
     D.modal = { app: '', function: '', environment: (!custom && rec.modal && rec.modal.environment) || '', usage: '' };
@@ -2156,6 +2171,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     if (e.target.id === 'cs-bundle') { readConfig(); readSlots(); const v = e.target.value; if (v) { const i = v.indexOf('#'); pointAtBundle(v.slice(0, i), v.slice(i + 1)); } else resetBundle(); renderTypeParts(); return; }
     if (['slot-vault', 'slot-field', 'slot-secret'].some(c => e.target.classList.contains(c))) { readSlots(); renderTypeParts(); return; }
     if (e.target.id === 'cs-tls') { readConfig(); readSlots(); D.tlsOn = e.target.checked; renderTypeParts(); return; }
+    if (e.target.id === 'cs-ca') { readConfig(); readSlots(); D.caOn = e.target.checked; renderTypeParts(); return; }
     if (e.target.id === 'cf-grant' || e.target.id === 'cf-cauth' || ['b-in', 'b-vault', 'b-field', 'b-secret'].some(c => e.target.classList.contains(c))) { readConfig(); readSlots(); renderTypeParts(); }
   });
   $('#cs-modal-seg').addEventListener('fk:segment', e => {
@@ -2256,8 +2272,9 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     }
     if (t === 'basic' && !r.auth.usernameSecret && !r.auth.passwordSecret) fail('slots', 'Give a username, a password, or both.', slotEl('auth', 'usernameSecret'));
     else authSpecs().forEach(sp => need('slots', r.auth[sp.key], sp.label, sp.optional, slotEl('auth', sp.key), slotEl('auth', sp.key, 'name'), mode === 'consent' && sp.key === 'refreshSecret'));
-    if (r.tls) tlsSpecs().forEach(sp => need('slots', r.tls[sp.key], sp.label, sp.optional, slotEl('tls', sp.key), slotEl('tls', sp.key, 'name'), false));
-    if (mode === 'consent' && r.auth.refreshSecret && [r.auth.clientIdSecret, r.auth.clientSecret].concat(r.tls ? [r.tls.certificateSecret, r.tls.privateKeySecret, r.tls.passphraseSecret] : []).includes(r.auth.refreshSecret)) fail('slots', 'The refresh token needs its own field; sign-in replaces it.', slotEl('auth', 'refreshSecret', 'name'));
+    if (r.tls && D.tlsOn) tlsSpecs().forEach(sp => need('slots', r.tls[sp.key], sp.label, sp.optional, slotEl('tls', sp.key), slotEl('tls', sp.key, 'name'), false));
+    if (r.tls && D.caOn) need('slots', r.tls[FK.CASPEC.key], FK.CASPEC.label, false, slotEl('tls', FK.CASPEC.key), slotEl('tls', FK.CASPEC.key, 'name'), false);
+    if (mode === 'consent' && r.auth.refreshSecret && [r.auth.clientIdSecret, r.auth.clientSecret].concat(r.tls ? FK.TLS_SLOTS.map(sp => r.tls[sp.key]) : []).includes(r.auth.refreshSecret)) fail('slots', 'The refresh token needs its own field; sign-in replaces it.', slotEl('auth', 'refreshSecret', 'name'));
     if (Object.values(D.slots).concat(D.bindings).some(s => s && s.value && bytes(s.value) > MAX_VALUE_BYTES)) fail('slots', 'Values are limited to 64 KiB.', null);
     err('#cs-name-err', errs.name); err('#cs-origin-err', errs.origin); err('#cs-fields-err', errs.fields); err('#cs-slot-err', errs.slots);
     if (errs.name || errs.origin || errs.fields || errs.slots) { if (focusEl) focusEl.focus(); return null; }
@@ -3403,7 +3420,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
   function statusLine(c) {
     if (!c.enabled) return '<span class="live-dot idle"></span><span>Turned off. Sessions cannot include it.</span><span class="grow"></span><button type="button" class="btn btn-sm" data-action="toggle-enabled">Turn on</button>';
     if (FK.inSession(c.name)) return '<span class="live-dot"></span><span>Available to agents</span>';
-    const why = FK.state.sessionError === 'PORT_UNAVAILABLE' ? 'Not in the running session. The session port is unavailable.' : FK.state.sessionError ? 'Not in the running session (' + FK.state.sessionError + ').' : !(FK.state.session && FK.state.session.sessionFile) ? 'Not in the running session. Agent access is off in Settings › Sessions.' : FK.flags(c).length ? 'Not in the running session. A secret it needs is missing, off, or in a locked vault.' : 'Not in the running session.';
+    const why = FK.state.sessionError === 'PORT_UNAVAILABLE' ? 'Not in the running session. The session port is unavailable.' : FK.state.sessionError ? 'Not in the running session (' + FK.state.sessionError + ').' : !(FK.state.session && FK.state.session.agentAccess) ? 'Not in the running session. Agent access is off in Settings › Sessions.' : FK.flags(c).length ? 'Not in the running session. A secret it needs is missing, off, or in a locked vault.' : 'Not in the running session.';
     return '<span class="live-dot idle"></span><span>' + E(why) + '</span>';
   }
   const requiredLocked = c => [...new Set(FK.slots(c).map(slot => slot.ref.vault).filter(name => !FK.unlockedSet.has(name)))];
@@ -3478,11 +3495,14 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     main.innerHTML = '<div id="oauth-alert">' + FK.oauthAlertHTML() + '</div>' + FK.requestAlertHTML() + h; FK.hydrateIcons(main);
   }
 
+  /* A team host's events name the member; a refused member pass has no connection, and refusals past the per-minute bound show as one counted row. The Member column appears only when the log names a member. */
+  const evConn = e => e.refusal ? '<div class="cell"><span class="muted">Refused pass' + (e.count ? ' ×' + E(String(e.count)) : '') + '</span></div>' : '<div class="cell">' + FK.tile(FK.conn(e.conn) || { name: e.conn }, 'sm') + '<button type="button" class="link-btn" style="color:var(--fg)" data-goto="' + E(e.conn) + '">' + E(e.conn) + '</button>' + (e.tool ? ' <span class="muted" style="font-size:12px">' + (e.tool === 'invoke_modal_function' ? 'Modal Function' : 'HTTP') + '</span>' : '') + '</div>';
   function renderActivity() {
-    let evs = FK.events.filter(e => (S.act === 'all' || e.outcome === S.act) && (!S.actConn || e.conn === S.actConn)); const q = S.query.trim().toLowerCase(); if (q) evs = evs.filter(e => (e.conn + ' ' + e.code + ' ' + e.grant + ' ' + e.outcome + ' ' + (e.httpStatus || '')).toLowerCase().includes(q));
+    let evs = FK.events.filter(e => (S.act === 'all' || e.outcome === S.act) && (!S.actConn || e.conn === S.actConn)); const q = S.query.trim().toLowerCase(); if (q) evs = evs.filter(e => (e.conn + ' ' + e.code + ' ' + e.grant + ' ' + e.outcome + ' ' + (e.httpStatus || '') + ' ' + (e.member || '')).toLowerCase().includes(q));
+    const members = FK.events.some(e => e.member);
     let h = '<div class="main-head"><div><h1>Activity</h1><p class="muted">Connection use and HTTP status. Credentials and request contents are not recorded.</p></div></div>';
     h += '<div class="between" style="margin-bottom:12px"><div class="seg" id="act-seg">' + [['all', 'All'], ['success', 'Completed'], ['denied', 'Denied'], ['blocked', 'Blocked'], ['failed', 'Failed']].map(o => '<button type="button" class="' + (S.act === o[0] ? 'active' : '') + '" data-act="' + o[0] + '">' + o[1] + '</button>').join('') + '</div><select class="select" id="act-conn" style="width:auto;min-width:180px" aria-label="Connection"><option value="">All connections</option>' + FK.connections.map(c => '<option' + (S.actConn === c.name ? ' selected' : '') + '>' + E(c.name) + '</option>').join('') + '</select></div>';
-    h += '<div class="group" style="overflow:visible"><table class="grid"><thead><tr><th style="width:172px">Time</th><th>Connection</th><th style="width:110px">Outcome</th><th style="width:190px">Code</th><th style="width:120px">Session</th></tr></thead><tbody>' + (evs.map(e => '<tr class="item"><td class="c-used">' + FK.day(e.t) + ' ' + FK.clock(e.t) + '</td><td class="c-name"><div class="cell">' + FK.tile(FK.conn(e.conn) || { name: e.conn }, 'sm') + '<button type="button" class="link-btn" style="color:var(--fg)" data-goto="' + E(e.conn) + '">' + E(e.conn) + '</button>' + (e.tool ? ' <span class="muted" style="font-size:12px">' + (e.tool === 'invoke_modal_function' ? 'Modal Function' : 'HTTP') + '</span>' : '') + '</div></td><td><span class="pill ' + eventLabel(e)[0] + '">' + E(eventLabel(e)[1]) + '</span></td><td class="c-code">' + E(e.code || '—') + '</td><td class="c-grant c-used">' + E(e.grant) + '</td></tr>').join('') || '<tr><td colspan="5"><div class="empty">' + FK.icon('pulse') + '<b>No matching requests</b></div></td></tr>') + '</tbody></table></div>';
+    h += '<div class="group" style="overflow:visible"><table class="grid"><thead><tr><th style="width:172px">Time</th><th>Connection</th><th style="width:110px">Outcome</th><th style="width:190px">Code</th>' + (members ? '<th style="width:140px">Member</th>' : '') + '<th style="width:120px">Session</th></tr></thead><tbody>' + (evs.map(e => '<tr class="item"><td class="c-used">' + FK.day(e.t) + ' ' + FK.clock(e.t) + '</td><td class="c-name">' + evConn(e) + '</td><td><span class="pill ' + eventLabel(e)[0] + '">' + E(eventLabel(e)[1]) + '</span></td><td class="c-code">' + E(e.code || '—') + '</td>' + (members ? '<td class="c-used">' + E(e.member || '—') + '</td>' : '') + '<td class="c-grant c-used">' + E(e.grant || '—') + '</td></tr>').join('') || '<tr><td colspan="' + (members ? 6 : 5) + '"><div class="empty">' + FK.icon('pulse') + '<b>No matching requests</b></div></td></tr>') + '</tbody></table></div>';
     h += '<div class="table-note"><span class="grow" style="flex:1"></span><span class="mono">' + E(FK.state.logPath || '') + '</span><button type="button" class="btn btn-sm" data-action="clear-log">Clear…</button></div>';
     main.innerHTML = '<div id="oauth-alert">' + FK.oauthAlertHTML() + '</div>' + FK.requestAlertHTML() + h; FK.hydrateIcons(main);
   }
@@ -3785,12 +3805,14 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
 (function () {
   const $ = FK.$, $$ = FK.$$, E = FK.esc;
   const root = $('#settings-tabs');
-  const NAMES = { general: 'General', security: 'Security', sessions: 'Sessions', vault: 'Vaults', advanced: 'Advanced' };
+  const NAMES = { general: 'General', security: 'Security', sessions: 'Sessions', vault: 'Vaults', team: 'Team', advanced: 'Advanced' };
   const err = (id, m) => { const e = $(id); e.textContent = m || ''; e.hidden = !m; };
   const day = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   let ppVault = null, policyVault = null, policySaving = false;
   /* Settings → Vaults → Unlock (Mac app only). */
   let unlockVault = null, unlockSaving = null, unlockAvailability = null;
+  /* Settings → General → Updates (signed packaged Mac build only; stored in Electron userData/updater.json). */
+  let updateSettings = null, updateSaving = false;
   const UNLOCK_DESCRIPTIONS = {
     passphrase: '',
     'touch-id': 'Asks for a touch instead of the passphrase. The passphrase still works.',
@@ -3804,6 +3826,7 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
       : FK.platform === 'win32'
       ? 'Without asking needs Windows credential encryption, which is not available.'
       : 'Without asking needs a system keyring, which is not available.',
+    'sealing-refused': 'Touch ID and Without asking are off: BlindDrop was started with a home folder that is not your account\'s, or with a test switch, which could let the program that started it read a saved passphrase. Quit BlindDrop and open it from Finder to choose them.',
     failed: 'The unlock choice could not be saved.'
   };
   let integrations = null, integrationsLoading = false, integrationsLoaded = false, integrationsError = '', managingHost = null, managingAction = null;
@@ -3895,31 +3918,147 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     await FK.load().catch(() => FK.renderSettings());
   }
 
+  function renderUpdateSettings() {
+    const row = $('#row-updates');
+    const sw = $('#setting-auto-update');
+    if (!row || !sw) return;
+    const available = !!(updateSettings && updateSettings.available);
+    row.hidden = !available;
+    if (!available) return;
+    sw.setAttribute('aria-checked', String(!!updateSettings.autoUpdate));
+    sw.disabled = updateSaving;
+  }
+  async function loadUpdateSettings() {
+    if (!FK.app || !window.desktop.getUpdateSettings || updateSaving) return;
+    try {
+      const next = await window.desktop.getUpdateSettings();
+      if (!updateSaving) updateSettings = next;
+    } catch (error) {
+      if (!updateSaving) updateSettings = { available: false, autoUpdate: false };
+    }
+    renderUpdateSettings();
+  }
+
+  /* Settings → Team (the desktop app on macOS and Linux): join a team host with a pasted invite, or Leave. The invite
+     stays in its password field until it is sent to the app; only the member name, route and address come back. */
+  let team = null, teamLoading = false, teamBusy = null, teamMessage = '', teamNotice = '';
+  const teamAvailable = () => FK.app && FK.platform !== 'win32' && !!window.desktop.getTeam;
+  const TEAM_JOIN_DESC = 'Paste the invite your team admin sent. BlindDrop checks it with the team host, keeps it on this computer and adds the team\'s server to your agent apps.';
+  function teamHostHTML() {
+    const t = team.team, busy = teamBusy ? ' disabled' : '';
+    const leave = '<div class="opt"><button type="button" class="btn btn-sm btn-danger" data-action="team-leave"' + busy + '>' + (teamBusy === 'leave' ? 'Leaving…' : 'Leave…') + '</button></div>';
+    if (!t) return '<div class="pref-row"><span class="lbl">Team host</span><div class="opts"><span class="desc">This computer\'s team file could not be read. Leave the team to delete it, then join again with the invite.</span>' + leave + '</div></div>';
+    return '<div class="pref-row"><span class="lbl">Team host</span><div class="opts"><div class="mono" style="font-size:12px">' + E(t.address) + '</div><div class="opt"><span class="desc">Joined as ' + E(t.name) + ' over ' + E(t.route) + '</span></div>' + leave + '</div></div>';
+  }
+  function teamServersHTML() {
+    const s = team.servers, busy = teamBusy ? ' disabled' : '';
+    const names = list => list.map(h => h.name).join(', ');
+    let body;
+    if (!s) body = '<span class="desc">BlindDrop could not read which agent apps have the team server.</span>';
+    else {
+      body = s.added.length
+        ? '<span class="desc">The team server is in ' + E(names(s.added)) + '. Start a new session there to use the team\'s connections beside your own.</span>'
+        : '<span class="desc">' + (s.missing.length ? 'No agent app has the team server yet.' : 'No agent app was found. Install Claude Code, Codex, Grok Build or Gemini CLI, then return here.') + '</span>';
+      /* Add puts it in the apps found without it; Update writes every entry again, as after moving the app. */
+      if (s.missing.length) body += '<div class="opt"><span class="desc">Not in ' + E(names(s.missing)) + '.</span><button type="button" class="btn btn-sm" data-action="team-add"' + busy + '>' + (teamBusy === 'add' ? 'Adding…' : 'Add') + '</button></div>';
+      else if (s.added.length) body += '<div class="opt"><button type="button" class="btn btn-sm" data-action="team-add"' + busy + '>' + (teamBusy === 'add' ? 'Updating…' : 'Update') + '</button></div>';
+    }
+    return '<div class="pref-row"><span class="lbl">Agent apps</span><div class="opts">' + body
+      + (teamNotice ? '<span class="desc">' + E(teamNotice) + '</span>' : '')
+      + (teamMessage ? '<span class="err form-error">' + E(teamMessage) + '</span>' : '') + '</div></div>';
+  }
+  function renderTeam() {
+    const joinRow = $('#team-join-row'), joined = $('#team-joined');
+    const isJoined = !!(team && team.joined);
+    joinRow.hidden = isJoined;
+    $('#team-invite').disabled = !!teamBusy;
+    $('#team-join').disabled = !!teamBusy || teamLoading || !team || !team.available;
+    $('#team-join').textContent = teamBusy === 'join' ? 'Joining…' : 'Join';
+    if (!isJoined) {
+      $('#team-join-desc').textContent = teamBusy === 'join' ? 'Checking the invite with the team host…' : team && !team.available ? 'BlindDrop Team is not available on this computer.' : TEAM_JOIN_DESC;
+      err('#team-err', teamMessage);
+      joined.innerHTML = '';
+      return;
+    }
+    err('#team-err', '');
+    joined.innerHTML = teamHostHTML() + '<div class="pref-sep"></div>' + teamServersHTML();
+  }
+  async function loadTeam() {
+    if (!teamAvailable() || teamLoading || teamBusy) return;
+    teamLoading = true; renderTeam();
+    try {
+      const next = await window.desktop.getTeam();
+      team = next && next.status ? next.status : next;
+      if (next && next.error) teamMessage = next.error.message;
+    } catch (error) { team = null; teamMessage = 'BlindDrop could not read the team.'; }
+    teamLoading = false; renderTeam();
+  }
+  async function teamAction(kind, call) {
+    if (!teamAvailable() || teamBusy) return null;
+    teamBusy = kind; teamMessage = ''; teamNotice = ''; renderTeam();
+    let result;
+    try { result = await call(); } catch (error) { result = { ok: false, error: { message: 'BlindDrop could not complete that. Try again.' } }; }
+    teamBusy = null;
+    if (result && result.status) team = result.status;
+    teamMessage = result && result.error ? result.error.message : (result && result.warning) || '';
+    teamNotice = (result && result.notice) || '';
+    renderTeam();
+    return result;
+  }
+  async function joinTeam() {
+    const input = $('#team-invite'), invite = input.value.trim();
+    if (!invite) { teamMessage = 'Paste the invite first.'; renderTeam(); input.focus(); return; }
+    const result = await teamAction('join', () => window.desktop.joinTeam(invite));
+    if (result && result.ok) { input.value = ''; FK.toast('Joined the team'); }
+  }
+  function leaveTeam() {
+    FK.sheets.confirm('Leave the team?', 'BlindDrop deletes the invite from this computer and removes the team server from the agent apps it added it to. Your agents lose the team\'s connections; to join again you need the invite again.', 'Leave', async () => {
+      const result = await teamAction('leave', () => window.desktop.leaveTeam());
+      if (result && result.status && !result.status.joined) FK.toast('Left the team');
+    });
+  }
+  async function addTeamServers() {
+    const updating = !!(team && team.servers && !team.servers.missing.length);
+    const result = await teamAction('add', () => window.desktop.addTeamServers());
+    if (result && result.ok) FK.toast(updating ? 'Team server updated' : 'Team server added');
+  }
+  $('#team-invite').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); void joinTeam(); } });
+
   root.addEventListener('fk:tab', e => {
+    if ($('#screen-settings').hidden) return;
     $('#win-title').textContent = 'Settings';
     document.title = FK.appName + ' — Settings · ' + (NAMES[e.detail] || '');
+    if (e.detail === 'general') void loadUpdateSettings();
     if (e.detail === 'sessions') void loadIntegrations(true);
     if (e.detail === 'vault') void loadUnlockAvailability();
+    if (e.detail === 'team') void loadTeam();
   });
   addEventListener('focus', () => {
+    if ($('#screen-settings').hidden) return;
     const active = root.querySelector('.pref-tab.active');
+    if (active && active.dataset.tab === 'general') void loadUpdateSettings();
     if (active && active.dataset.tab === 'sessions') void loadIntegrations(true);
     if (active && active.dataset.tab === 'vault') void loadUnlockAvailability();
+    if (active && active.dataset.tab === 'team') void loadTeam();
   });
 
   let started = false;
   FK.renderSettings = function () {
     $('#tab-security').hidden = !FK.app;
+    $('#tab-team').hidden = !teamAvailable();
     if (!started) { started = true; if (NAMES[FK.tab]) FK.selectTab(root, FK.tab); else FK.selectTab(root, 'general'); }
     const active = root.querySelector('.pref-tab.active');
-    if (!FK.app && active && active.dataset.tab === 'security') FK.selectTab(root, 'general');
+    if (active && active.hidden) FK.selectTab(root, 'general');
     $$('[data-setting]').forEach(b => b.setAttribute('aria-checked', !!FK.settings[b.dataset.setting]));
     if (document.activeElement !== $('#idle-lock-minutes')) $('#idle-lock-minutes').value = String(Number(FK.settings.idleLockMinutes) || 0);
     $('#session-file-line').textContent = FK.state.sessionFilePath || '';
     if (document.activeElement !== $('#session-port')) $('#session-port').value = FK.settings.sessionPort;
+    renderUpdateSettings();
+    void loadUpdateSettings();
     renderVaults();
     renderIntegrations();
     void loadIntegrations();
+    renderTeam();
   };
   function renderVaults() {
     const rows = FK.vaults.map(v => {
@@ -3959,6 +4098,8 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     let touchOff = !FK.isMac || !available, quickOff = false, unlockReason = '';
     /* On macOS, Keychain availability is checked only when the owner chooses Touch ID or Without asking. */
     if (unlockMode === 'unreadable') { touchOff = quickOff = true; unlockReason = FK.isMac ? 'The saved Touch ID and Without asking choices could not be read. Choosing Passphrase resets them for every vault.' : 'The saved Without asking choices could not be read. Choosing Passphrase resets them for every vault.'; }
+    /* Before the locked-vault reason: unlocking would not make them available. */
+    else if (FK.isMac && available && available.sealingRefused) { touchOff = quickOff = true; unlockReason = UNLOCK_FAILURES['sealing-refused']; }
     else if (uv && !uv.unlocked) { touchOff = quickOff = true; unlockReason = FK.isMac ? 'Unlock this vault to choose Touch ID or Without asking.' : 'Unlock this vault to choose Without asking.'; }
     else if (!FK.isMac && available && available.encryption === false) { touchOff = quickOff = true; unlockReason = UNLOCK_FAILURES['encryption-unavailable']; }
     else if (FK.isMac && available && !available.touchId) { touchOff = true; unlockReason = UNLOCK_FAILURES['touch-id-unavailable']; }
@@ -3983,6 +4124,16 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     return FK.writeSettings({ vaultLockPolicies: next }).then(() => { policySaving = false; FK.renderSettings(); }).catch(error => { policySaving = false; FK.toast(error.message); FK.renderSettings(); });
   }
   document.addEventListener('fk:switch', e => {
+    if (e.target.id === 'setting-auto-update') {
+      if (!FK.app || !window.desktop.setAutoUpdate || updateSaving) { renderUpdateSettings(); return; }
+      updateSaving = true;
+      renderUpdateSettings();
+      window.desktop.setAutoUpdate(!!e.detail)
+        .then(next => { updateSettings = next; })
+        .catch(() => { FK.toast('Could not save the update setting.'); })
+        .finally(() => { updateSaving = false; renderUpdateSettings(); });
+      return;
+    }
     const vaultSetting = e.target.closest('[data-vault-policy-setting]');
     if (vaultSetting && policyVault) {
       const current = FK.vaultPolicy(policyVault); if (!current) return;
@@ -4048,6 +4199,9 @@ document.addEventListener('DOMContentLoaded', () => FK.hydrateIcons());
     const n = e.detail.name;
     if (n === 'change-pp') return changePassphrase();
     if (n === 'copy-mcp-settings') { const text = manualSettings(); if (text) void FK.copy(text, 'MCP settings copied'); return; }
+    if (n === 'team-join') return joinTeam();
+    if (n === 'team-leave') { leaveTeam(); return; }
+    if (n === 'team-add') return addTeamServers();
     if (n === 'settings-add-vault') { FK.sheets.openVaultSheet('create'); return; }
     if (n === 'settings-backup-setup') return backupSetup();
     if (n === 'settings-open-activity' || n === 'settings-import-json') {

@@ -1,7 +1,7 @@
 {
   "name": "blinddrop",
   "description": "Use encrypted local credentials through BlindDrop without exposing them to agents: a skill, BlindDrop's MCP server, and a guard hook for BlindDrop's own files.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "license": "Apache-2.0",
   "author": {
     "name": "IluvatarLabs",

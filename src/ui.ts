@@ -19,7 +19,7 @@
 
 import { connectionsPath, migrateConnections, readConnections, writeConnections } from "./connection-store.js";
 import { isUtf8 } from "node:buffer";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { basename, dirname, join, resolve } from "node:path";
@@ -27,9 +27,19 @@ import { parseEnv } from "node:util";
 
 import { z } from "zod";
 
+import { resolveClientTls } from "./auth.js";
 import { DEFAULT_LIMITS } from "./broker.js";
 import { BlindDropError, publicError, type ErrorCode } from "./errors.js";
-import { errorStatus, startAgentEndpoint, type AgentAccess, type AgentEndpoint } from "./http.js";
+import {
+  errorStatus,
+  publicHostAuthority,
+  startAgentEndpoint,
+  TEAM_HOST_CONCURRENCY,
+  type AgentAccess,
+  type AgentEndpoint,
+  type TeamAdmission,
+  type TeamListener,
+} from "./http.js";
 import type { ConnectionRequestInput } from "./mcp.js";
 import { obtainRefreshGrant, openSystemBrowser, type RefreshGrantRequest } from "./oauth-login.js";
 import {
@@ -40,6 +50,7 @@ import {
   lastUse,
   readActivity,
   readGroups,
+  RefusalLog,
   readSettings,
   writeGroups,
   writeSettings,
@@ -54,6 +65,7 @@ import {
   parseSecretRef,
   resolveValue,
   qualifyConnection,
+  tlsReferences,
 } from "./references.js";
 import {
   quickUnlockEntry,
@@ -108,6 +120,12 @@ const TEST_TTL_SECONDS = DEFAULT_LIMITS.timeoutMs / 1000 + 5;
  * the session file before the old one stops working.
  */
 const RENEWAL_LEAD_MS = 60_000;
+/**
+ * A team host's brokers and members do not expire on the token clock: a
+ * member request ends only at its own time limit, a lock, Agent access off or
+ * the member's removal. The broker's grant check needs a finite time.
+ */
+const NO_EXPIRY = Number.MAX_SAFE_INTEGER;
 /** An agent's unlock ask counts for this long; agents repeat asks while they wait. */
 const UNLOCK_ASK_MS = 5_000;
 /** The whole result of `request_connection`: it reports no outcome. */
@@ -244,6 +262,49 @@ export interface OwnerUiOptions {
    * `blinddrop ui`, every vault unlocks with its passphrase only.
    */
   quickUnlock?: QuickUnlockHost;
+  /**
+   * Runs this owner runtime as a team host (the paid `blinddrop-team serve`).
+   * Without it, behaviour is exactly the single-user runtime's.
+   */
+  team?: TeamOptions;
+}
+
+/**
+ * Internal team host option for `startOwnerUi` (undocumented internal
+ * interface kept in the Apache-2.0 core so there is one audited security
+ * listener; the separate `blinddrop-team` package owns member management, host commands,
+ * invites and licensing). With it the agent listener admits members by pass
+ * instead of the runtime's own token, which is never created:
+ * - every request presenting a credential is passed to `admit`, after the
+ *   Host, Origin and header checks; a refusal answers 403 `ACCESS_DENIED`
+ *   before anything else and is logged as a refusal record once a vault exists
+ *   in the config directory, at most `REFUSAL_RECORDS_PER_MINUTE` a minute
+ *   with the rest counted in one record; a request with no credential (the
+ *   member client's probe) gets the same 403 and no record;
+ * - Host may be 127.0.0.1 on any port, or `publicHost`;
+ * - a member sees and calls only its `allow` list, and every call is logged
+ *   under it;
+ * - `request_connection` is not offered;
+ * - limits are per member (`TEAM_MEMBER_CONCURRENCY`) and per host
+ *   (`TEAM_HOST_CONCURRENCY`);
+ * - owner edits let running requests finish; a lock, Lock All, Agent access
+ *   off and `OwnerUi.endMember` stop them;
+ * - there is no 24-hour token or renewal, and brokers do not expire on a
+ *   clock;
+ * - no `session.json` is written; Agent access off in Settings refuses every
+ *   member;
+ * - both `port` (the owner page) and `sessionPort` (the agent listener) are
+ *   required, nonzero and fixed: a port in use fails `startOwnerUi` with
+ *   `PORT_UNAVAILABLE` instead of moving;
+ * - the owner listener exposes `GET /api/owner-proof?nonce=...` so local team
+ *   CLI commands verify the process holding `owner.json`'s port before sending
+ *   the owner token or prompting for a passphrase.
+ */
+export interface TeamOptions {
+  /** Maps a presented pass to its member or refuses it; read the member list here, so a removal applies to the next request. */
+  admit(pass: string): TeamAdmission;
+  /** `--public-host`: the one authority (host name, optionally `:port`) the team's proxy or tunnel sends in Host. */
+  publicHost?: string;
 }
 
 /** Electron's safeStorage and Touch ID calls, supplied by the Mac app. */
@@ -349,6 +410,12 @@ export interface OwnerUi {
    * answers the app's attempt in progress, the fallback it left, or passphrase.
    */
   quickUnlock(name: string, owner?: boolean): Promise<QuickUnlockResult>;
+  /**
+   * Team host only: stops every running request of this member at once (each
+   * answers 403 `ACCESS_DENIED`). Call it after the member's removal, which
+   * `TeamOptions.admit` must already refuse. Does nothing without `team`.
+   */
+  endMember(id: string): void;
   /**
    * Before the app shows its window for an agent's request: one Touch ID
    * prompt at a time for each named Touch ID vault, or for a request that names
@@ -533,6 +600,14 @@ function sendError(response: ServerResponse, error: unknown): void {
 
 /** One owner-facing loopback server. No process-global lifecycle. */
 export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
+  const team = options.team;
+  // A team host's ports are fixed: members, the proxy and the admin's tunnel name them.
+  if (team !== undefined && (!(options.port! > 0) || !(options.sessionPort! > 0))) {
+    throw new BlindDropError("INVALID_INPUT");
+  }
+  const publicHost = team?.publicHost === undefined ? undefined : publicHostAuthority(team.publicHost);
+  // Owner edits: on a team host, running member requests finish on the previous broker.
+  const editSync: "drain" | "close" = team === undefined ? "close" : "drain";
   const port = boundedPort(options.port, 0);
   const recipes = RECIPES as readonly EnvRecipe[];
   const sessionPortOverride = options.sessionPort === undefined
@@ -597,10 +672,12 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
   let endpoint: AgentEndpoint | undefined;
   let endpointAccess: AgentAccess | undefined;
   let agentToken = "";
-  let tokenExpiresAt = 0;
+  let tokenExpiresAt = team === undefined ? 0 : NO_EXPIRY;
   let renewalTimer: NodeJS.Timeout | undefined;
   let unlockedAtLastSync = false;
   let sessionFilePublished = false;
+  // Team host only: Agent access in Settings, which admits or refuses every member.
+  let agentAccessOn = false;
   let unlockAsks: UnlockAskRecord[] = [];
   let unlockRequest: UnlockRequest | null = null;
   // Oldest first, at most one per template (per reason for Custom) and
@@ -615,6 +692,26 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
   let closePromise: Promise<void> | undefined;
   let finish!: () => void;
   const closed = new Promise<void>(resolve => { finish = resolve; });
+  // The agent listener's side of the team option: refusals go to the activity
+  // log once a vault exists (so unauthenticated bad passes on a fresh host
+  // never create vault.enc.events.jsonl and block Restore Setup), bounded per
+  // minute; a write failure never changes the 403.
+  const refusalLog = team === undefined ? undefined : new RefusalLog(logPath);
+  function hasAnyVault(): boolean {
+    try {
+      return existsSync(defaultPath) || existsSync(join(configDir, "vault.enc")) || hasRegisteredVaults();
+    } catch {
+      return false;
+    }
+  }
+  const teamListener: TeamListener | undefined = team === undefined || refusalLog === undefined ? undefined : {
+    admit: pass => team.admit(pass),
+    ...(publicHost === undefined ? {} : { publicHost }),
+    accessOn: () => agentAccessOn,
+    refused: member => {
+      if (hasAnyVault()) refusalLog.refused(member);
+    },
+  };
 
   function holdVault(name: string, value: string): void {
     passphrases.get(name)?.fill(0);
@@ -1075,14 +1172,25 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
       expiresAt: tokenExpiresAt,
     };
     if (names.length > 0) {
-      access.broker = createBrokerSession(unlocks, names, SESSION_TTL_SECONDS,
-        { connections, logPath, expiresAt: tokenExpiresAt }).broker;
+      const teamLimits = { concurrency: TEAM_HOST_CONCURRENCY };
+      access.broker = createBrokerSession(unlocks, names, SESSION_TTL_SECONDS, {
+        connections, logPath, expiresAt: tokenExpiresAt,
+        ...(team === undefined ? {} : { limits: teamLimits, streamLimits: teamLimits }),
+      }).broker;
     }
     return access;
   }
 
-  /** Writes the session file while the endpoint runs with `sessionFile` on; deletes it otherwise. */
+  /**
+   * Writes the session file while the endpoint runs with `sessionFile` on;
+   * deletes it otherwise. A team host writes none: `sessionFile` is its
+   * Agent access, which admits or refuses every member.
+   */
   function publishSessionFile(on: boolean, names: readonly string[]): void {
+    if (team !== undefined) {
+      agentAccessOn = on;
+      return;
+    }
     if (endpoint !== undefined && on) {
       writeSessionFile(sessionFilePath, {
         mcpUrl: endpoint.mcpUrl,
@@ -1101,7 +1209,8 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
   async function startEndpoint(settings: OwnerSettings): Promise<void> {
     // Refused until this sync computes the access, before any request is read.
     const started = await startAgentEndpoint(
-      sessionPortOverride ?? settings.sessionPort, agentToken, refusedAccess("BUSY"), recordAsk, requestConnection);
+      sessionPortOverride ?? settings.sessionPort, agentToken, refusedAccess("BUSY"), recordAsk,
+      team === undefined ? requestConnection : undefined, teamListener);
     endpoint = started;
     endpointAccess = undefined;
     void started.closed.then(() => {
@@ -1151,7 +1260,8 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
       return;
     }
     const anyUnlocked = passphrases.size > 0;
-    if (renew || agentToken === "" || (unlockedAtLastSync && !anyUnlocked)) replaceToken();
+    // A team host has no token to replace or renew.
+    if (team === undefined && (renew || agentToken === "" || (unlockedAtLastSync && !anyUnlocked))) replaceToken();
     unlockedAtLastSync = anyUnlocked;
 
     let failure: unknown;
@@ -1288,8 +1398,15 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
     // A request no call has renewed for five seconds clears first, so this
     // call raises a new request rather than renewing a stale one.
     settleUnlockRequest();
-    unlockAsks.push({ at: Date.now(), connection, vaults: [...vaults] });
-    unlockWithoutAsking(vaults);
+    const sorted = [...new Set(vaults)].sort();
+    const existing = unlockAsks.find(ask =>
+      ask.connection === connection &&
+      ask.vaults.length === sorted.length &&
+      ask.vaults.every((vault, index) => vault === sorted[index])
+    );
+    if (existing !== undefined) existing.at = Date.now();
+    else unlockAsks.push({ at: Date.now(), connection, vaults: sorted });
+    unlockWithoutAsking(sorted);
     settleUnlockRequest();
   }
 
@@ -1365,8 +1482,11 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
       session: endpoint === undefined ? null : {
         mcpUrl: endpoint.mcpUrl,
         connections: endpoint.urls(endpointAccess?.names ?? []),
-        expiresAt: tokenExpiresAt,
-        sessionFile: sessionFilePublished ? sessionFilePath : null
+        // A team host's access does not expire.
+        expiresAt: team === undefined ? tokenExpiresAt : null,
+        sessionFile: sessionFilePublished ? sessionFilePath : null,
+        // Agents can reach the connections: through the session file, or on a team host while Agent access is on.
+        agentAccess: team === undefined ? sessionFilePublished : agentAccessOn,
       },
       sessionError,
       unlockRequest: currentUnlockRequest(),
@@ -1392,8 +1512,10 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
     const snapshot = unlockedSnapshot();
     const groups = readGroups(configDir);
     const latest = lastUse(logPath);
-    // Agents reach the endpoint only through the published session file.
-    const running = new Set(endpoint === undefined || !sessionFilePublished ? [] : endpointAccess?.names ?? []);
+    // Agents reach the endpoint only through the published session file; a
+    // team host's members, while its listener is up and Agent access is on.
+    const reachable = team === undefined ? sessionFilePublished : agentAccessOn;
+    const running = new Set(endpoint === undefined || !reachable ? [] : endpointAccess?.names ?? []);
 
     const definitions = readConnections(connectionFile);
     const usedBy = new Map<string, Set<string>>();
@@ -1457,9 +1579,12 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
     return { connection: connections[0], limit };
   }
 
-  /** Every archive write restarts the session, so agents see the new snapshot. */
+  /**
+   * Every archive write restarts the session, so agents see the new snapshot.
+   * On a team host requests already running finish on the previous broker.
+   */
   async function written(): Promise<{ ok: true }> {
-    await syncSession();
+    await syncSession(editSync);
     return { ok: true };
   }
 
@@ -1491,8 +1616,7 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
     }
     const refreshSecret = auth.refreshSecret;
     // Consent overwrites the refresh field, so no other credential may share it.
-    if ([auth.clientIdSecret, auth.clientSecret, tls?.certificateSecret, tls?.privateKeySecret,
-      tls?.passphraseSecret].includes(refreshSecret)) {
+    if ([auth.clientIdSecret, auth.clientSecret, ...tlsReferences(tls)].includes(refreshSecret)) {
       throw new BlindDropError("INVALID_INPUT");
     }
     const vaults = new Set(connectionSecretRefs(definition).map(ref => ref.vault));
@@ -1505,11 +1629,7 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
     const clientId = auth.clientIdSecret === undefined ? auth.clientId : value(auth.clientIdSecret);
     if (clientId === undefined) throw new BlindDropError("INVALID_INPUT");
     const clientSecret = auth.clientSecret === undefined ? undefined : value(auth.clientSecret);
-    const clientTls = tls === undefined ? undefined : {
-      cert: value(tls.certificateSecret),
-      key: value(tls.privateKeySecret),
-      ...(tls.passphraseSecret === undefined ? {} : { passphrase: value(tls.passphraseSecret) }),
-    };
+    const clientTls = resolveClientTls(tls, value);
     const stored = readConnections(connectionFile);
     const exists = Object.hasOwn(stored, input.name);
     if (input.reauthorize === true && !exists) throw new BlindDropError("CONNECTION_NOT_FOUND");
@@ -1617,7 +1737,7 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
       }
     } finally {
       // Every archive write restarts the session from the new snapshot.
-      if (view.saved.grant) await runSync();
+      if (view.saved.grant) await runSync(editSync);
     }
     return true;
   }
@@ -1691,7 +1811,7 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
         if (!existsSync(input.path)) throw new BlindDropError("VAULT_NOT_FOUND");
         validateVaultArchive(input.path);
         registerVault(input.name, input.path);
-        await syncSession();
+        await syncSession(editSync);
         return state();
       }
     }],
@@ -2087,6 +2207,26 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
 
     const bearer = values(request, "authorization");
     const query = url.searchParams.getAll("t");
+    // Pre-auth proof on team hosts: proves this process holds the owner token
+    // without ever disclosing it, so local CLI commands (`unlock`, `lock`)
+    // never send the bearer token or a passphrase to a rogue process on a
+    // stale owner.json port.
+    if (team !== undefined && path === "/api/owner-proof") {
+      if (origins.length !== 0 || bearer.length !== 0 || request.method !== "GET") {
+        throw new BlindDropError("ACCESS_DENIED");
+      }
+      const nonces = url.searchParams.getAll("nonce");
+      const extraParams = [...url.searchParams.keys()].some(key => key !== "nonce");
+      if (extraParams || nonces.length !== 1 || !/^[A-Za-z0-9_-]{32,64}$/.test(nonces[0])) {
+        throw new BlindDropError("INVALID_INPUT");
+      }
+      await readBody(request);
+      const proof = createHmac("sha256", tokenBytes)
+        .update(`blinddrop-owner-proof:${nonces[0]}`, "utf8")
+        .digest("hex");
+      send(response, 200, { proof });
+      return;
+    }
     if (path === "/") {
       if (bearer.length !== 0 || query.length !== 1) throw new BlindDropError("ACCESS_DENIED");
       verify(query[0]);
@@ -2143,6 +2283,7 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
     closePromise = (async () => {
       releaseAll();
       await syncSession();
+      refusalLog?.flush();
       tokenBytes.fill(0);
       const socketClosed = new Promise<void>(resolve => server.close(() => resolve()));
       server.closeAllConnections();
@@ -2231,8 +2372,14 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
   authority = `127.0.0.1:${address.port}`;
   pageOrigin = `http://${authority}`;
   // The agent endpoint starts before any unlock; a bind failure becomes
-  // `sessionError` and never fails startup.
+  // `sessionError` and never fails startup, except on a team host, whose
+  // members and proxy name its fixed port: there it fails loudly.
   await syncSession();
+  if (team !== undefined && endpoint === undefined) {
+    const code = sessionError ?? "PORT_UNAVAILABLE";
+    await close();
+    throw new BlindDropError(code);
+  }
   return {
     url: `${pageOrigin}/`,
     token,
@@ -2250,5 +2397,8 @@ export async function startOwnerUi(options: OwnerUiOptions): Promise<OwnerUi> {
       ? quickUnlock(name, true)
       : quickUnlocks.get(name) ?? Promise.resolve(declined.get(name) ?? "passphrase"),
     quickUnlockRequest,
+    endMember: id => {
+      if (team !== undefined) endpoint?.endMember(id);
+    },
   };
 }

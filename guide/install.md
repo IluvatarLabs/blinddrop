@@ -31,10 +31,12 @@ Your vaults, connections, and settings live in `~/.config/blinddrop/` (or wherev
 
 Every launch starts locked and automatically refreshes any installed agent-app integrations to the new version. After an upgrade from an older version, start a new session in your agent app once.
 
-When you upgrade to 0.7.0, the first signed release, a vault set to **Touch ID** or **Without asking** may ask for Keychain access once, or fall back to its passphrase: macOS sees the signed app as a different program from the one that sealed the passphrase.
+When you upgrade to 0.7.1, a vault set to **Touch ID** or **Without asking** returns to **Passphrase** once: on its first start the signed app deletes the Keychain item an earlier version made, so that an item an unsigned release made, which any program running that release's Electron could read, is gone; macOS makes a new one the next time you choose Touch ID or Without asking. A message names the vaults; turn the choice back on in **Settings → Vaults → Unlock**. Vaults and passphrases are unchanged.
+
+BlindDrop does not start when `NODE_DEBUG`, `NODE_COMPILE_CACHE` or `ELECTRON_ENABLE_LOGGING` is set in its environment, or when its command line holds a switch it does not use, and says which one to remove (see [Troubleshooting](troubleshooting.md#blinddrop-says-it-did-not-start)).
 
 > [!NOTE]
-> **Automatic updates:** From 0.7.0, the Mac app checks for a newer release on GitHub Releases (through update.electronjs.org) at launch and every 10 minutes, downloads it in the background, and offers **Restart**, which locks every vault before the new version opens. 0.7.0 is the first release that does this, so no update has been installed this way yet; the first will be the next release. Keep the app in `/Applications` so updates can install. Unsigned and development builds never check for updates.
+> **Automatic updates:** Signed Mac releases use Electron's built-in updater against GitHub Releases directly (`RELEASES-darwin-arm64.json`). With **Settings → General → Update automatically** on (the default), BlindDrop checks shortly after launch and once a day, downloads a newer signed release in the background, and offers **Restart to Update** (or **Later** to install the next time you quit); every vault locks before restarting or quitting. You can also check on demand from **BlindDrop → Check for Updates…** whether automatic updates are on or off. Keep the app in `/Applications` so updates can install. Unsigned and development builds never check for updates.
 
 ## Linux desktop app (`.deb` / `.zip`)
 
@@ -101,8 +103,8 @@ Contributors who want to build the CLI or Mac app from a source checkout can run
 
 ## Uninstall
 
-- **Mac app:** Quit BlindDrop, remove any installed agent integrations from **Settings → Sessions → Remove**, and drag `BlindDrop.app` to the Trash (with Homebrew: `brew uninstall --cask blinddrop`).
-- **Linux app:** Quit BlindDrop, remove integrations from **Settings → Sessions → Remove**, then run `sudo apt remove blinddrop` (or delete the unzipped folder).
+- **Mac app:** Quit BlindDrop, remove any installed agent integrations from **Settings → Sessions → Remove** (and, if you joined a team, click **Leave** in **Settings → Team**), and drag `BlindDrop.app` to the Trash (with Homebrew: `brew uninstall --cask blinddrop`).
+- **Linux app:** Quit BlindDrop, remove integrations from **Settings → Sessions → Remove** (and, if you joined a team, click **Leave** in **Settings → Team**), then run `sudo apt remove blinddrop` (or delete the unzipped folder).
 - **Windows app:** Quit BlindDrop, remove integrations from **Settings → Sessions → Remove**, and delete the unzipped folder.
 - **CLI:**
 

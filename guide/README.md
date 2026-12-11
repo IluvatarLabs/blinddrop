@@ -17,6 +17,7 @@ BlindDrop keeps your API keys, tokens, and OAuth grants in encrypted local vault
 - [Unlocking, Touch ID, and locking](unlocking-and-locking.md) — multiple vaults, unlock modes, and automatic locking
 - [OAuth sign-ins](oauth.md) — browser sign-in with Save and connect, provider setup notes, and CLI login
 - [Vaults, backup, and recovery](backup-and-recovery.md) — vault files, setup backups, restore, and passphrase changes
+- [BlindDrop Team](team.md) — one team host holding the team's keys: members, CI jobs, removal, the log, licenses and limits
 
 ## Reference
 

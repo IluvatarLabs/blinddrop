@@ -50,10 +50,17 @@ export type Authentication =
   // Modal account token used by the official SDK; never an HTTP credential.
   | { type: "modal"; tokenIdSecret: string; tokenSecretSecret: string };
 
+/**
+ * A connection's TLS settings: a mutual-TLS client certificate and key (both
+ * or neither; a passphrase only with them), a private certificate authority,
+ * or both. At least one is present. See `ClientTlsReferencesSchema`.
+ */
 export interface ClientTlsReferences {
-  certificateSecret: string;
-  privateKeySecret: string;
+  certificateSecret?: string;
+  privateKeySecret?: string;
   passphraseSecret?: string;
+  /** PEM text of one or more CA certificates, trusted beside Node's bundled roots. */
+  certificateAuthoritySecret?: string;
 }
 
 /**
@@ -182,9 +189,11 @@ export interface PreparedRequest {
 }
 
 export interface ClientTls {
-  cert: string;
-  key: string;
+  cert?: string;
+  key?: string;
   passphrase?: string;
+  /** Node's bundled roots plus the connection's own CA certificates; absent selects Node's default trust. */
+  ca?: string[];
 }
 
 export interface TransportRequest extends PreparedRequest {
@@ -218,12 +227,28 @@ export interface StreamingSink {
   write(chunk: Buffer): Promise<void>;
 }
 
-export interface StreamingOptions {
+/** A team member as the activity log records it: a stable id and the name shown. */
+export interface MemberRef {
+  id: string;
+  name: string;
+}
+
+/**
+ * One call's caller on a team host: the member it is recorded under, and the
+ * connections it may use (absent: every connection the broker serves). Single-
+ * user calls carry neither, and their use events are unchanged.
+ */
+export interface CallerOptions {
+  member?: MemberRef;
+  allow?: readonly string[];
+}
+
+export interface StreamingOptions extends CallerOptions {
   signal?: AbortSignal;
   extraPatterns?: readonly string[];
 }
 
-export interface ExecuteOptions {
+export interface ExecuteOptions extends CallerOptions {
   signal?: AbortSignal;
   extraPatterns?: readonly string[];
 }

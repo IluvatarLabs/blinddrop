@@ -9,7 +9,7 @@ import {
   qualifyConnection,
   type SessionSnapshot,
 } from "./references.js";
-import type { Connection, PersistSecret, VaultData } from "./types.js";
+import type { Connection, Limits, PersistSecret, VaultData } from "./types.js";
 import { loadVault, saveVault, validateName } from "./vault.js";
 
 export interface BrokerSession {
@@ -40,7 +40,14 @@ export function createBrokerSession(
   vaults: VaultUnlock[],
   requestedConnections: string[],
   ttlSeconds: number,
-  options: { connections?: Record<string, Connection>; logPath?: string; expiresAt?: number } = {},
+  options: {
+    connections?: Record<string, Connection>;
+    logPath?: string;
+    expiresAt?: number;
+    /** A team host's broker serves several members at once (http.ts); absent: the single-user limits. */
+    limits?: Partial<Limits>;
+    streamLimits?: Partial<Limits>;
+  } = {},
 ): BrokerSession {
   if (vaults.length === 0) {
     throw new BlindDropError("INVALID_INPUT");
@@ -110,12 +117,18 @@ export function createBrokerSession(
     throw new BlindDropError("INTERNAL_ERROR");
   }
 
-  // The owner runtime's brokers expire with its agent token.
+  // The owner runtime's brokers expire with its agent token; a team host's
+  // brokers do not expire on a clock.
   const expiresAt = options.expiresAt ?? Date.now() + ttlSeconds * 1000;
   const broker = new Broker(
     snapshot,
     { id: randomUUID(), connections, expiresAt },
-    { logPath: options.logPath ?? `${logVault.path}.events.jsonl`, persistSecret },
+    {
+      logPath: options.logPath ?? `${logVault.path}.events.jsonl`,
+      persistSecret,
+      ...(options.limits === undefined ? {} : { limits: options.limits }),
+      ...(options.streamLimits === undefined ? {} : { streamLimits: options.streamLimits }),
+    },
   );
   return { broker, expiresAt };
 }

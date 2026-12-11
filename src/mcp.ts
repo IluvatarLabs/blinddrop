@@ -10,7 +10,7 @@ import { z } from "zod";
 import type { Broker } from "./broker.js";
 import { publicError } from "./errors.js";
 import { RECIPES } from "./recipes.js";
-import type { ModalInvokeInput, RequestInput } from "./types.js";
+import type { CallerOptions, ModalInvokeInput, RequestInput } from "./types.js";
 
 export const MAX_MCP_MESSAGE_BYTES = 2 * 1024 * 1024;
 
@@ -133,7 +133,7 @@ export function createToolServer(
   requestConnection?: ConnectionRequestHandler
 ): McpServer {
   const server = new McpServer(
-    { name: "blinddrop", version: "0.7.0" },
+    { name: "blinddrop", version: "0.8.0" },
     { capabilities: { tools: {} }, ...(instructions === undefined ? {} : { instructions }) }
   );
 
@@ -181,20 +181,26 @@ export function createToolServer(
   return server;
 }
 
-/** The tools as one broker serves them, with every listed connection available. */
+/**
+ * The tools as one broker serves them, with every listed connection available.
+ * `caller` names a team member and the connections it may use: listing shows
+ * only those, and every call is recorded under the member.
+ */
 export function brokerTools(
   broker: Broker,
-  extraPatterns: readonly string[] = []
+  extraPatterns: readonly string[] = [],
+  caller: CallerOptions = {}
 ): ToolHandler {
+  const allowed = (item: { name: string }) => caller.allow === undefined || caller.allow.includes(item.name);
   return async (name, input, signal) => {
     try {
       switch (name) {
         case "list_connections":
-          return toolResult({ connections: broker.listConnections() });
+          return toolResult({ connections: broker.listConnections().filter(allowed) });
         case "execute_http":
-          return toolResult(await broker.execute(input as RequestInput, { extraPatterns, signal }));
+          return toolResult(await broker.execute(input as RequestInput, { ...caller, extraPatterns, signal }));
         case "invoke_modal_function":
-          return toolResult(await broker.invokeModal(input as ModalInvokeInput, { extraPatterns, signal }));
+          return toolResult(await broker.invokeModal(input as ModalInvokeInput, { ...caller, extraPatterns, signal }));
       }
     } catch (error) {
       return errorResult(error);

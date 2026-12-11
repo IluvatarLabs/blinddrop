@@ -1,5 +1,6 @@
 import {
   app,
+  autoUpdater,
   BrowserWindow,
   dialog,
   ipcMain,
@@ -9,15 +10,248 @@ import {
   powerMonitor,
   safeStorage,
   screen,
+  session as electronSession,
   shell,
   systemPreferences,
   Tray,
 } from "electron";
-import { readFileSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import cluster from "node:cluster";
+import { readFileSync, realpathSync } from "node:fs";
+import { url as inspectorUrl } from "node:inspector";
+import { homedir, userInfo } from "node:os";
+import { dirname, isAbsolute, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { createIntegrationManager } from "./integrations.mjs";
+import { bundledCommand, createIntegrationManager } from "./integrations.mjs";
+import { createUpdater } from "./updater.mjs";
+
+// What a program that starts BlindDrop can hand it before this module runs: a
+// command line and an environment (SECURITY.md says what each one can do). The
+// checks below are the first thing the main process does, before anything
+// reads a vault, a sealed passphrase or the network. None of them applies
+// while the Node inspector is open: only a proof build accepts --inspect
+// (forge.config.mjs), and an open inspector already gives whoever started the
+// app everything these checks withhold. Playwright starts a proof build so.
+const INSPECTOR_OPEN = inspectorUrl() !== undefined;
+
+// Variables read before this module runs, so deleting them here would change
+// nothing, and which give the starting program something. With NODE_DEBUG
+// (http, https) Node.js prints each request's options, headers and credentials
+// included, to the output of whatever started the app. With
+// NODE_COMPILE_CACHE it saves compiled code for the app's modules in a folder
+// the starting program chose and loads it from there at the next start, which
+// this check cannot stop once that folder holds code for this module. With
+// ELECTRON_ENABLE_LOGGING (set at all, even empty; Electron reads it in
+// PreSandboxStartup) Chromium logs every console message of the owner page
+// with its source address, which carries the page's token. Electron's
+// nodeOptions fuse covers none of them. The app does not start with any of
+// them set. The other variables checked (the NODE_* and ELECTRON_* names
+// compiled into the shipped Electron Framework, Node.js's and Electron's
+// documentation, Chromium's Linux proxy variables and SSLKEYLOGFILE, and every
+// process.env read in the packaged app.asar) need no refusal or delete beyond
+// the ones here and below; on macOS a HOME that is not the account's turns
+// sealing off (below). Chromium's other variables were not enumerated from its
+// binary.
+const REFUSED_VARIABLES = {
+  NODE_DEBUG: "Node.js would print requests, credentials included, to the program that started BlindDrop",
+  NODE_COMPILE_CACHE: "Node.js would load BlindDrop's code from a folder that program chose",
+  ELECTRON_ENABLE_LOGGING: "Chromium would print its log, which can carry the address of BlindDrop's window with its access token, to the program that started BlindDrop",
+};
+
+// Command-line switches. Chromium and Node.js act on many, some before this
+// module runs (V8 takes --js-flags first), and no list of the dangerous ones is
+// complete: --js-flags=--trace printed the owner token, --log-net-log wrote the
+// owner page's requests with their bodies, --proxy-server with
+// --proxy-bypass-list=<-loopback> sent the owner page through the starting
+// program's proxy, and --enable-logging --v=1 printed the page's address with
+// its token. So the app does not start when its command line holds a switch
+// it does not define. Allowed: --vault (the app's own option), and on macOS
+// --use-mock-keychain (the test switch below, with which the release checks
+// start a closed build) and the process serial number Launch Services
+// sometimes adds (-psn_<n>_<n>; Chromium's chrome/browser/mac/relauncher.mm).
+// No way of starting BlindDrop that its packaging or guides describe passes
+// anything else. A switch is what Chromium parses as one
+// (base/command_line.cc): an argument that, with surrounding whitespace
+// removed, starts with "--" or "-" (also "/" on Windows) and is longer than
+// the first of those it starts with, so a bare "--" or "-" is none. Chromium
+// stops at a bare "--", but Electron still hands Node.js the options it allows
+// from the whole command line (shell/common/node_bindings.cc), so every
+// argument is checked, also after it.
+// In Chromium's order (kSwitchPrefixes).
+const SWITCH_PREFIXES = process.platform === "win32" ? ["--", "-", "/"] : ["--", "-"];
+// Chromium also trims U+0085, which String.prototype.trim does not.
+const SURROUNDING_WHITESPACE = /^[\s\u0085]+|[\s\u0085]+$/g;
+const MAC_PROCESS_SERIAL = /^-psn_\d+_\d+$/;
+
+/** @param {string} argument */
+function allowedArgument(argument) {
+  if (argument === "--vault" || argument.startsWith("--vault=")) return true;
+  return process.platform === "darwin" && (argument === "--use-mock-keychain" || MAC_PROCESS_SERIAL.test(argument));
+}
+
+/**
+ * Every argument Chromium would parse as a switch that the app does not allow,
+ * trimmed, with its switch name (no prefix, no value), in order.
+ *
+ * @param {string[]} argv
+ * @returns {{ argument: string, name: string }[]}
+ */
+function refusedSwitches(argv) {
+  const refused = [];
+  for (const argument of argv.slice(1)) {
+    if (allowedArgument(argument)) continue;
+    const trimmed = argument.replace(SURROUNDING_WHITESPACE, "");
+    const prefix = SWITCH_PREFIXES.find(candidate => trimmed.startsWith(candidate));
+    if (prefix !== undefined && trimmed.length > prefix.length) {
+      refused.push({ argument: trimmed, name: trimmed.slice(prefix.length).split("=")[0] });
+    }
+  }
+  return refused;
+}
+
+/**
+ * The first argument Chromium would parse as a switch that the app does not allow, if any.
+ *
+ * @param {string[]} argv
+ */
+function refusedSwitch(argv) {
+  return refusedSwitches(argv)[0]?.argument;
+}
+
+/** Why this start is refused, or undefined. */
+function startupRefusal() {
+  if (INSPECTOR_OPEN) return undefined;
+  const variable = Object.keys(REFUSED_VARIABLES).find(name => process.env[name] !== undefined);
+  if (variable !== undefined) {
+    return `${variable} is set in the environment BlindDrop was started with. With it, ${REFUSED_VARIABLES[variable]}. Start BlindDrop without ${variable}.`;
+  }
+  // Node's IPC channel (NODE_CHANNEL_FD) and cluster worker state
+  // (NODE_UNIQUE_ID), which Node reads and deletes before this module runs
+  // (pre_execution.js setupChildProcessIpcChannel, initializeClusterIPC). With
+  // both, every listen() in the app asks the starting program for its socket,
+  // and the app builds its window's address, token included, from the port
+  // that program answers. NODE_UNIQUE_ID without a command-line argument stays
+  // in the environment, and cluster.isWorker covers it set up without a
+  // channel, where listen() would never complete. No way of starting BlindDrop
+  // opens an IPC channel to it (electron-forge's start uses inherited stdio).
+  if (process.channel !== undefined || process.env.NODE_UNIQUE_ID !== undefined || cluster.isWorker) {
+    return "It was started with a Node.js IPC channel or cluster worker state (NODE_CHANNEL_FD, NODE_UNIQUE_ID). With them, the program that started BlindDrop would answer for every port BlindDrop listens on, its window's address and access token included. Start BlindDrop from Finder, the Dock, the app menu or a terminal instead.";
+  }
+  const refused = refusedSwitch(process.argv);
+  if (refused !== undefined) {
+    const name = JSON.stringify(refused.split("=")[0].slice(0, 80));
+    return `Its command line holds ${name}, a switch BlindDrop does not use. With such switches, the program that started BlindDrop can make it log, expose or reroute what it handles. Start BlindDrop without it.`;
+  }
+  return undefined;
+}
+
+const STARTUP_REFUSAL = startupRefusal();
+if (STARTUP_REFUSAL !== undefined) {
+  console.error(`BlindDrop did not start: ${STARTUP_REFUSAL}`);
+  if (process.platform === "linux") {
+    // Before the ready event a Linux error box goes to stderr only, which a
+    // start from the app menu or at login never shows, so the box waits for
+    // ready. Chromium acts on most of its switches between this module and
+    // ready (with --remote-debugging-port its debugging server listened while
+    // the box showed, seen on Linux), so every switch the app refuses is taken
+    // off Chromium's command line first, also when the refusal is for a
+    // variable. Switches read before this module runs (V8 flags, the zygote's
+    // prefix, and the Node options Electron takes from the command line) stay
+    // in effect; nothing else is set up while the box waits, and the owner
+    // runtime never starts. The session's
+    // spell-check list is emptied first, as on the normal start path below, so
+    // a refused first start downloads no dictionary while the box waits.
+    for (const { name } of refusedSwitches(process.argv)) app.commandLine.removeSwitch(name);
+    // The box does not hold the main loop (a modal error box did, and with it
+    // SIGTERM, which Electron turns into a quit); a refused start exits 1
+    // either way.
+    app.on("before-quit", () => app.exit(1));
+    void app.whenReady()
+      .then(() => {
+        try {
+          electronSession.defaultSession.setSpellCheckerLanguages([]);
+        } catch {
+          // The box still shows.
+        }
+        return dialog.showMessageBox({
+          type: "error",
+          title: "BlindDrop",
+          message: "BlindDrop did not start",
+          detail: STARTUP_REFUSAL,
+          buttons: ["OK"],
+          defaultId: 0,
+          cancelId: 0,
+        });
+      })
+      .catch(() => undefined)
+      .finally(() => app.exit(1));
+  } else {
+    // Before the ready event this is a dialog on macOS and Windows.
+    dialog.showErrorBox("BlindDrop did not start", STARTUP_REFUSAL);
+    app.exit(1);
+  }
+}
+
+// Variables read after this module runs: deleted here, which also keeps them
+// from the agent apps' command-line tools the app runs (integrations.mjs).
+// Programs started with `run --app` run under a separate Node-mode process and
+// keep them.
+// gRPC's own certificate store. @grpc/grpc-js, which the Modal SDK uses for
+// Modal's control plane, trusts only the certificates in this file when it is
+// set, so a program that starts the app with it and a proxy (grpc_proxy or
+// https_proxy) reads the Modal token. No fuse covers it; grpc-js reads it when
+// the SDK first loads, which is later.
+delete process.env.GRPC_DEFAULT_SSL_ROOTS_FILE_PATH;
+// NODE_TLS_REJECT_UNAUTHORIZED=0 turns off certificate checks wherever a
+// connection does not pin them. The credential and OAuth requests pin them
+// (src/transport.ts) and so does gRPC, but fetch does not, which the Modal SDK
+// uses to move large arguments and results, and Node honours HTTPS_PROXY for
+// fetch with NODE_USE_ENV_PROXY=1. Node reads it at each connection.
+delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
+// Linux: with NODE_USE_SYSTEM_CA=1, Node trusts the system's certificate store,
+// which it reads from the files SSL_CERT_FILE and SSL_CERT_DIR name when they
+// are set (crypto_context.cc), so a program that starts the app could add its
+// own certificate authority. Node reads NODE_USE_SYSTEM_CA when it starts
+// (deleting it keeps it from child processes only), and the two file variables
+// when the tls module first loads, after this module has run; deleting them
+// leaves the root-owned system store. macOS and Windows read the system's own
+// store and ignore the file variables.
+delete process.env.SSL_CERT_FILE;
+delete process.env.SSL_CERT_DIR;
+delete process.env.NODE_USE_SYSTEM_CA;
+// node-gyp-build-optional-packages loads cbor-extract's native add-on from the
+// folder this names instead of the app's own, when the Modal SDK first loads
+// (later). cbor-extract is the only package that loads an add-on that way.
+delete process.env.CBOR_EXTRACT_PREBUILD;
+// Chromium's --use-mock-keychain (macOS) seals with a fixed, published key
+// ("mock_password", Chromium os_crypt) instead of the Keychain item, so a
+// passphrase sealed in a run started with it can be unsealed by anyone. And
+// macOS picks the keychains it searches from HOME (shown in an ordinary
+// program; CFFIXED_USER_HOME changed nothing), so a run whose HOME is not the
+// account's own home folder could seal under a Keychain item in keychains the
+// starting program prepared. Nothing is sealed in either run, except in a proof
+// build its drivers started (the inspector is open); stored passphrases are
+// still tried. Under --use-mock-keychain the Keychain is not touched.
+const MOCK_KEYCHAIN = process.platform === "darwin" && app.commandLine.hasSwitch("use-mock-keychain");
+/** A folder as the file system resolves it (symlinks, a trailing slash), else as given. */
+function resolvedFolder(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolvePath(path);
+  }
+}
+/** HOME (os.homedir) is not the account's own home folder; also true when it is empty or relative, or either cannot be read. */
+function otherHome() {
+  try {
+    const home = homedir();
+    return !isAbsolute(home) || resolvedFolder(home) !== resolvedFolder(userInfo().homedir);
+  } catch {
+    return true;
+  }
+}
+const OTHER_HOME = process.platform === "darwin" && otherHome();
+const SEALING_REFUSED = (MOCK_KEYCHAIN || OTHER_HOME) && !INSPECTOR_OPEN;
 
 const APP_TITLE = "BlindDrop";
 const HELP_URL = "https://github.com/IluvatarLabs/blinddrop";
@@ -60,7 +294,7 @@ const SCREENS = {
   vault: { width: 1236, height: 818, resizable: true, minWidth: 980, minHeight: 640 },
   settings: { width: 720, height: 470, resizable: false, minWidth: 0, minHeight: 0 },
 };
-const SETTINGS_TABS = new Set(["general", "security", "sessions", "vault", "advanced"]);
+const SETTINGS_TABS = new Set(["general", "security", "sessions", "vault", "team", "advanced"]);
 const IDLE_LOCK_MINUTES = new Set([1, 5, 15, 30, 60]);
 /** A host whose launch refresh failed is refreshed again this long after each failed attempt. */
 const INTEGRATION_RETRY_MS = 5 * 60 * 1000;
@@ -83,7 +317,13 @@ const LOCK_REQUIRED_COMMANDS = new Set([
 let ui = null;
 /** @type {Promise<void> | null} */
 let shutdownPromise = null;
+/** @type {Promise<void> | null} */
+let prepareQuitPromise = null;
 let shutdownComplete = false;
+let installingUpdate = false;
+let exitScheduled = false;
+/** @type {ReturnType<typeof createUpdater>} */
+let updater = null;
 /** @type {import("electron").BrowserWindow | null} */
 let mainWindow = null;
 /** @type {Promise<void> | null} */
@@ -121,6 +361,15 @@ let integrationRetryTimer = null;
 let unlockRequestedAtLaunch = false;
 /** An agent's connection request arrived before the launch window existed. */
 let connectionRequestedAtLaunch = false;
+/**
+ * The Keychain item's one-time recreation (keychain-item.mjs), when this launch
+ * started it; `settled` turns true once it has finished either way. Until
+ * then nothing reaches safeStorage, so nothing is sealed or unsealed under the
+ * item that is being deleted.
+ *
+ * @type {{ settled: boolean } | null}
+ */
+let keychainItem = null;
 /** Power events currently bound to effective vault policies, by event name. */
 const powerListeners = new Map();
 /** @type {ReturnType<typeof setInterval> | null} */
@@ -526,7 +775,13 @@ function promptTouchID(reason) {
   return systemPreferences.promptTouchID(reason);
 }
 
+/** The Keychain step has started in this launch and not finished. */
+function keychainStepPending() {
+  return keychainItem !== null && !keychainItem.settled;
+}
+
 function isEncryptionAvailable() {
+  if (keychainStepPending()) return false;
   try {
     if (!safeStorage.isEncryptionAvailable()) return false;
     if (process.platform === "linux") {
@@ -618,6 +873,13 @@ function item(label, command, accelerator) {
   };
 }
 
+/** Keep the macOS Check for Updates… menu item aligned with updater state. */
+function refreshUpdateMenuItem() {
+  if (updater === null) return;
+  const check = Menu.getApplicationMenu()?.getMenuItemById("command:check-for-updates");
+  if (check !== null && check !== undefined) check.enabled = updater.canCheck;
+}
+
 /** Build the one application menu. macOS keeps its app menu; Linux and Windows use a standard menu bar. */
 function buildMenu() {
   const lockItem = {
@@ -630,6 +892,14 @@ function buildMenu() {
       else refreshLockRequiredMenuItems();
     },
   };
+  const checkForUpdatesItem = updater === null
+    ? []
+    : [{
+        id: "command:check-for-updates",
+        label: "Check for Updates\u2026",
+        enabled: updater.canCheck,
+        click: () => updater?.checkForUpdates(),
+      }];
   /** @type {import("electron").MenuItemConstructorOptions[]} */
   const template = process.platform === "darwin"
     ? [
@@ -637,6 +907,7 @@ function buildMenu() {
           label: APP_TITLE,
           submenu: [
             item(`About ${APP_TITLE}`, "about"),
+            ...checkForUpdatesItem,
             { type: "separator" },
             {
               label: "Settings…",
@@ -979,6 +1250,192 @@ function refreshIntegrations(retry) {
 }
 
 /**
+ * Settings → Team (macOS and Linux; BlindDrop Team has no Windows members).
+ * The pasted invite crosses the bridge once, is checked with the team host by
+ * the same probe and call each `agent --team` call makes, and is then saved by
+ * `team join`'s own function, so the app and the CLI cannot disagree. Nothing
+ * here logs, returns or shows the invite or its pass.
+ */
+const TEAM_CHECK_MS = 60_000;
+const TEAM_INVALID_INVITE = "That is not a team invite. Paste the whole invite your team admin sent.";
+/** @type {Promise<any> | null} */
+let teamModules = null;
+
+/** The core's member client, loaded on first use. */
+function loadTeam() {
+  teamModules ??= Promise.all([
+    import("blinddrop/dist/team-invite.js"),
+    import("blinddrop/dist/team-client.js"),
+    import("blinddrop/dist/agent.js"),
+    import("blinddrop/dist/errors.js"),
+  ]).then(([invite, client, agent, errors]) => ({
+    decodeInvite: invite.decodeInvite,
+    joinTeam: client.joinTeam,
+    leaveTeam: client.leaveTeam,
+    readTeamFile: client.readTeamFile,
+    checkTeam: agent.checkTeam,
+    licenseLapsed: errors.LICENSE_LAPSED_MESSAGE,
+  }));
+  teamModules.catch(() => {
+    teamModules = null;
+  });
+  return teamModules;
+}
+
+/** What Settings shows of a joined team: the member name, the route and the address. Never the pass. */
+function teamView(team) {
+  const { route } = team;
+  return route.kind === "https"
+    ? { name: team.name, route: "HTTPS", address: route.url }
+    : { name: team.name, route: "SSH", address: `${route.user}@${route.host}${route.port === 22 ? "" : `:${route.port}`}` };
+}
+
+/** Names of the agent apps in `hosts` (integration ids), joined for a sentence. */
+function hostNames(hosts, conjunction = "and") {
+  const names = hosts.map(host => integrations.hostName(host));
+  return names.length < 3
+    ? names.join(` ${conjunction} `)
+    : `${names.slice(0, -1).join(", ")} ${conjunction} ${names.at(-1)}`;
+}
+
+async function teamStatus() {
+  if (process.platform === "win32" || integrations === null) return { available: false };
+  const team = await loadTeam();
+  let joined = null;
+  let damaged = false;
+  try {
+    joined = team.readTeamFile() ?? null;
+  } catch {
+    damaged = true;
+  }
+  let servers = null;
+  try {
+    servers = await integrations.teamServers();
+  } catch {
+    // Shown as unavailable; Leave and Add report the failure when used.
+  }
+  return { available: true, joined: joined !== null || damaged, damaged, team: joined && teamView(joined), servers };
+}
+
+/** The check's error as the sentence Settings shows: what failed and what the person can do. */
+function teamCheckMessage(invite, error, licenseLapsed) {
+  const { route } = invite;
+  if (error.code === "HOST_UNREACHABLE") {
+    if (route.kind === "https") {
+      return `BlindDrop could not reach the team host at ${route.url}. Check that this computer can reach it, for example on the team's network or VPN, then try again. If it still fails, your team admin can check the address and certificate in the invite.`;
+    }
+    return `BlindDrop could not reach the team host over SSH as ${route.user}@${route.host}. Check that this computer can reach it and that your team admin added your SSH public key: BlindDrop uses your default SSH key. To use another key file, join in a terminal with: ${bundledCommand(process.execPath, AGENT_SCRIPT)} team join --ssh-key KEY_FILE`;
+  }
+  if (error.code === "ACCESS_DENIED") {
+    return error.message === licenseLapsed
+      ? `The team host refused the invite: ${licenseLapsed} Ask your team admin.`
+      : "The team host refused this invite. It may have been removed or replaced: ask your team admin for a new one.";
+  }
+  if (error.code === "TIMEOUT" || error.code === "SESSION_CLOSED") {
+    return "The team host did not answer in time. Try again, or ask your team admin.";
+  }
+  return `The team host could not check the invite (${String(error.code)}). Try again, or ask your team admin.`;
+}
+
+/** Adds the team server to every agent app found; the sentence for any it could not be added to, or "". */
+async function addTeamServers() {
+  let failed;
+  try {
+    failed = await integrations.addTeamServers();
+  } catch {
+    return "BlindDrop could not read or update where it added the team server.";
+  }
+  if (failed.length === 0) return "";
+  // Claude Code, Codex and Grok Build refuse an entry of that name BlindDrop did not add; Gemini CLI replaces it.
+  const refusing = failed.filter(host => host !== "gemini");
+  const what = refusing.includes("grok") ? "a server or plugin" : "a server";
+  const taken = refusing.length > 0
+    ? ` If ${hostNames(refusing, "or")} already has ${what} named ${integrations.teamServerName} that BlindDrop did not add, remove it there first.`
+    : "";
+  return `BlindDrop could not add the team server to ${hostNames(failed)}. Try again.${taken}`;
+}
+
+async function joinTeamFromSettings(invite) {
+  if (process.platform === "win32" || integrations === null) {
+    return { ok: false, status: { available: false }, error: { message: "BlindDrop Team is not available on Windows." } };
+  }
+  const team = await loadTeam();
+  let decoded;
+  try {
+    decoded = team.decodeInvite(typeof invite === "string" ? invite : "");
+  } catch {
+    return { ok: false, status: await teamStatus(), error: { message: TEAM_INVALID_INVITE } };
+  }
+  const before = await teamStatus();
+  if (before.joined) {
+    return { ok: false, status: before, error: { message: "This computer has already joined a team. Leave it first." } };
+  }
+  const checked = await team.checkTeam(decoded, AbortSignal.timeout(TEAM_CHECK_MS));
+  const error = checked.isError ? (checked.structuredContent?.error ?? { code: "UPSTREAM_ERROR" }) : undefined;
+  // VAULT_LOCKED comes after the host has accepted the pass: the join stands.
+  if (error !== undefined && error.code !== "VAULT_LOCKED") {
+    // The SSH route's check wrote the invite's host key; with no team joined, nothing of it stays.
+    try {
+      team.leaveTeam();
+    } catch {
+      // Only that public host key; the next join replaces it.
+    }
+    return { ok: false, status: before, error: { message: teamCheckMessage(decoded, error, team.licenseLapsed) } };
+  }
+  try {
+    team.joinTeam(invite);
+  } catch {
+    return { ok: false, status: before, error: { message: "BlindDrop could not save the invite on this computer." } };
+  }
+  const warning = await addTeamServers();
+  return {
+    ok: true,
+    status: await teamStatus(),
+    ...(error?.code === "VAULT_LOCKED"
+      ? { notice: "The team host is locked: a team admin must unlock it before your agents can use its connections." }
+      : {}),
+    ...(warning ? { warning } : {}),
+  };
+}
+
+async function addTeamServersFromSettings() {
+  const before = await teamStatus();
+  if (!before.available || !before.joined) return { ok: false, status: before, error: { message: "Join a team first." } };
+  const warning = await addTeamServers();
+  return { ok: !warning, status: await teamStatus(), ...(warning ? { error: { message: warning } } : {}) };
+}
+
+async function leaveTeamFromSettings() {
+  if (process.platform === "win32" || integrations === null) return { ok: false, status: { available: false } };
+  const team = await loadTeam();
+  try {
+    team.leaveTeam();
+  } catch {
+    return { ok: false, status: await teamStatus(), error: { message: "BlindDrop could not delete this computer's team file." } };
+  }
+  let failed;
+  try {
+    failed = await integrations.removeTeamServers();
+  } catch {
+    return { ok: false, status: await teamStatus(), error: { message: "Left the team, but BlindDrop could not read where it added the team server." } };
+  }
+  if (failed.length > 0) {
+    const commands = failed.map(host => integrations.teamRemoveCommand(host)).join("; ");
+    return { ok: false, status: await teamStatus(), error: { message: `Left the team, but BlindDrop could not remove the team server from ${hostNames(failed)}. Remove it there with: ${commands}` } };
+  }
+  return { ok: true, status: await teamStatus() };
+}
+
+/** A Settings → Team step, with any unexpected failure as a message instead of a rejected call. */
+async function teamStep(step) {
+  try {
+    return await step();
+  } catch {
+    return { ok: false, status: await teamStatus().catch(() => ({ available: false })), error: { message: "BlindDrop could not complete that. Try again." } };
+  }
+}
+
+/**
  * @param {unknown} kind
  * @returns {Promise<string | null>}
  */
@@ -1059,38 +1516,90 @@ function registerBridge() {
   ipcMain.handle("desktop:manage-integration", (_event, input) =>
     serializeIntegration(() => integrations?.manageIntegration(input)),
   );
+  // Settings → Team: they run agent apps' commands, so they wait their turn with the integrations.
+  ipcMain.handle("desktop:get-team", () => serializeIntegration(() => teamStep(teamStatus)));
+  ipcMain.handle("desktop:join-team", (_event, invite) =>
+    serializeIntegration(() => teamStep(() => joinTeamFromSettings(invite))),
+  );
+  ipcMain.handle("desktop:add-team-servers", () => serializeIntegration(() => teamStep(addTeamServersFromSettings)));
+  ipcMain.handle("desktop:leave-team", () => serializeIntegration(() => teamStep(leaveTeamFromSettings)));
   ipcMain.handle("desktop:quick-unlock", (_event, name, owner) => quickUnlock(name, owner));
   ipcMain.handle("desktop:set-unlock-mode", (_event, name, mode) => setUnlockMode(name, mode));
   // On macOS, check Touch ID only so the Keychain is never touched until the owner chooses
   // Touch ID or Without asking. On Linux and Windows, also report safeStorage availability.
+  // sealingRefused (macOS) touches nothing: the run seals nothing (SEALING_REFUSED).
   ipcMain.handle("desktop:unlock-availability", () => ({
     touchId: canPromptTouchID(),
     encryption: process.platform === "darwin" ? null : isEncryptionAvailable(),
+    sealingRefused: SEALING_REFUSED,
   }));
+  ipcMain.handle("desktop:get-update-settings", () =>
+    updater === null ? { available: false, autoUpdate: false } : updater.getSettings(),
+  );
+  ipcMain.handle("desktop:set-auto-update", (_event, enabled) => {
+    if (updater === null) return { available: false, autoUpdate: false };
+    if (typeof enabled !== "boolean") return updater.getSettings();
+    return updater.setAutoUpdate(enabled);
+  });
 }
 
 /**
- * Automatic updates through update.electronjs.org, only in a signed build whose
- * runtime manifest names the repository: that build's packaged package.json
- * names it (forge.config.mjs), which update-electron-app reads; any other
- * build, development or unsigned, never loads the module or checks. The module
- * checks at launch and every 10 minutes, downloads in the background, then
- * offers Restart. Restart quits through the ordinary Quit cleanup
- * (`before-quit`), for Squirrel.Mac to install the new version and open it,
- * locked. 0.7.0 is the first signed release, so no update has been installed
- * this way yet. Called after the window is up; a failure here never affects the app.
+ * Native macOS automatic updates through Electron's built-in `autoUpdater`
+ * (Squirrel.Mac) reading GitHub Releases `RELEASES-darwin-<arch>.json`, only
+ * in a signed packaged macOS build whose packaged package.json names a GitHub
+ * repository (`forge.config.mjs`). Makes no network requests until
+ * `updater.start()` or `Check for Updates…` runs; any other build gets `null`
+ * (no menu item, no Settings toggle, zero requests). A failure here never
+ * affects the app.
  */
-async function startUpdates() {
-  if (!app.isPackaged) return;
-  if (process.platform !== "darwin" && process.platform !== "win32") return;
+function initUpdater() {
+  if (!app.isPackaged || process.platform !== "darwin") return null;
   try {
     const manifest = JSON.parse(readFileSync(join(app.getAppPath(), "package.json"), "utf8"));
-    if (manifest.repository === undefined) return;
-    const { updateElectronApp } = await import("update-electron-app");
-    updateElectronApp();
+    return createUpdater({
+      platform: process.platform,
+      arch: process.arch,
+      isPackaged: app.isPackaged,
+      repository: manifest.repository,
+      currentVersion: app.getVersion(),
+      userDataDir: app.getPath("userData"),
+      autoUpdater,
+      showDialog: options => dialog.showMessageBox(options),
+      quitAndInstall: quitAndInstallUpdate,
+      onStateChange: refreshUpdateMenuItem,
+    });
   } catch {
     // Updating is a convenience; the app works without it.
+    return null;
   }
+}
+
+/**
+ * After the Keychain item's recreation (keychain-item.mjs) cleared a Touch ID
+ * or Without asking choice: says why those vaults ask for their passphrase and
+ * how to turn the choice back on. Shown once, on the launch that cleared them.
+ *
+ * @param {{ existed: boolean, vaults: string[] | null }} cleared
+ */
+function showKeychainNotice(cleared) {
+  const names = cleared.vaults;
+  const which = names === null || names.length === 0
+    ? "Vaults that were set to Touch ID or Without asking"
+    : `${names.length === 1 ? "The vault" : "The vaults"} ${names.map(name => `\u201c${name}\u201d`).join(", ")}`;
+  const options = {
+    type: "info",
+    message: "Touch ID and Without asking are off until you turn them on again",
+    detail:
+      "This version of BlindDrop removed the Keychain item that seals Touch ID and Without " +
+      "asking passphrases, because an item made by an earlier version can keep that version's " +
+      "wider access. A new one is made when you turn the choice back on. " +
+      `${which} now ${names?.length === 1 ? "asks" : "ask"} for ` +
+      "the passphrase. To turn Touch ID or Without asking back on, unlock the vault and choose " +
+      "it in Settings \u2192 Vaults \u2192 Unlock. Your vaults and passphrases are unchanged.",
+    buttons: ["OK"],
+  };
+  const parent = mainWindow !== null && !mainWindow.isDestroyed() ? mainWindow : null;
+  void (parent === null ? dialog.showMessageBox(options) : dialog.showMessageBox(parent, options)).catch(() => undefined);
 }
 
 /** Show a static message and quit. Never reports the cause, which can carry the URL. */
@@ -1108,6 +1617,12 @@ function failStartup() {
 function shutdown() {
   if (shutdownPromise === null) {
     applyIdleLock(false);
+    if (updater !== null) {
+      updater.stop();
+      // Keep a no-op error listener on Electron's singleton autoUpdater so an
+      // in-flight Squirrel failure during shutdown cannot raise an uncaught error.
+      autoUpdater.on("error", () => {});
+    }
     if (integrationRetryTimer !== null) {
       clearTimeout(integrationRetryTimer);
       integrationRetryTimer = null;
@@ -1122,21 +1637,63 @@ function shutdown() {
 }
 
 /**
+ * Lock vaults, close the owner runtime, destroy the tray, and mark shutdown
+ * complete exactly once so `before-quit` lets termination proceed afterwards.
+ *
+ * @returns {Promise<void>}
+ */
+function prepareForQuit() {
+  if (prepareQuitPromise === null) {
+    prepareQuitPromise = shutdown().then(() => {
+      shutdownComplete = true;
+      if (tray !== null && !tray.isDestroyed()) {
+        tray.destroy();
+        tray = null;
+      }
+      if (process.platform !== "darwin") app.releaseSingleInstanceLock();
+    });
+  }
+  return prepareQuitPromise;
+}
+
+/**
+ * Shut down and lock every vault before handing off to Squirrel.Mac's
+ * `quitAndInstall()` so `relaunchToInstallUpdate` sets
+ * `launchAfterInstallation: YES` and relaunches the updated app. Because
+ * `shutdownComplete` is already true when `quitAndInstall()` emits
+ * `before-quit`, termination proceeds cleanly. If `quitAndInstall()` reports
+ * an asynchronous error on `autoUpdater`, exit immediately rather than leaving
+ * a headless process after `ui` and `tray` are torn down.
+ */
+async function quitAndInstallUpdate() {
+  if (installingUpdate) return;
+  installingUpdate = true;
+  await prepareForQuit();
+  autoUpdater.once("error", () => app.exit(0));
+  try {
+    autoUpdater.quitAndInstall();
+  } catch {
+    app.exit(0);
+  }
+}
+
+/**
  * Stop the owner interface, then exit. The first `app.quit()` was cancelled so
- * cleanup could finish; do not re-enter that cancelled native quit flow.
+ * cleanup could finish; do not re-enter that cancelled native quit flow. When
+ * a macOS update was already downloaded and the user chose Later, Squirrel.Mac
+ * has already submitted `ShipIt` with `launchAfterInstallation: NO` waiting on
+ * kernel process exit (`DISPATCH_PROC_EXIT`), so `app.exit(0)` installs it on
+ * Quit cleanly.
  *
  * @param {import("electron").Event | undefined} event
  */
 function quit(event) {
   if (shutdownComplete) return;
   event?.preventDefault();
-  void shutdown().then(() => {
-    shutdownComplete = true;
-    if (tray !== null && !tray.isDestroyed()) {
-      tray.destroy();
-      tray = null;
-    }
-    if (process.platform !== "darwin") app.releaseSingleInstanceLock();
+  if (installingUpdate || exitScheduled) return;
+  exitScheduled = true;
+  void prepareForQuit().then(() => {
+    if (installingUpdate) return;
     app.exit(0);
   });
 }
@@ -1145,9 +1702,11 @@ function quit(event) {
 // Windows, enforce one instance per userData directory so concurrent agent
 // launches or desktop clicks reuse the running app instead of starting a second.
 const gotSingleInstanceLock =
-  process.platform === "darwin" || app.requestSingleInstanceLock();
+  STARTUP_REFUSAL === undefined && (process.platform === "darwin" || app.requestSingleInstanceLock());
 
-if (!gotSingleInstanceLock) {
+if (STARTUP_REFUSAL !== undefined) {
+  // Exiting: refused at the top of this module.
+} else if (!gotSingleInstanceLock) {
   app.exit(0);
 } else {
   if (process.platform !== "darwin") {
@@ -1170,6 +1729,30 @@ if (!gotSingleInstanceLock) {
   });
 
   app.whenReady().then(async () => {
+    // Linux and Windows: no Hunspell dictionary download. Chromium's spell-check
+    // service, created with the session, loads every dictionary on the
+    // session's language list, downloading a missing one from Google at first
+    // launch (seen on Linux); `spellcheck: false` and setSpellCheckerEnabled
+    // leave the list as it is. An empty list loads none and turns the built-in
+    // spell checker off. First, before anything is awaited: emptied after the
+    // awaited setProxy below, the download request was already made (seen on
+    // Linux, then dropped before any lookup). macOS uses its own spell checker
+    // and downloads nothing (the call is a no-op there), so it is left as it was.
+    if (process.platform !== "darwin") electronSession.defaultSession.setSpellCheckerLanguages([]);
+    // The owner windows use the default session and load only the owner page
+    // on loopback, which carries the owner token, typed passphrases and secret
+    // values in plain HTTP. A proxy, whether from the system's settings or, on
+    // Linux, from variables such as http_proxy that a starting program can
+    // set, must never see it, so the session connects directly. Nothing else
+    // uses this session: the page's policy loads nothing from elsewhere, the
+    // runtime's requests go through Node.js, and updates through
+    // Squirrel.Mac, which uses the system's network stack.
+    try {
+      await electronSession.defaultSession.setProxy({ mode: "direct" });
+    } catch {
+      failStartup();
+      return;
+    }
     nativeTheme.on("updated", refreshNativeAppearance);
     const requestedVaultPath = parseVaultPath(process.argv);
     if (requestedVaultPath === null) {
@@ -1180,10 +1763,12 @@ if (!gotSingleInstanceLock) {
     let startOwnerUi;
     let defaultVaultPath;
     let readSettings;
+    let recreateKeychainItem;
     try {
       ({ startOwnerUi } = await import("blinddrop/dist/ui.js"));
       ({ defaultVaultPath } = await import("blinddrop/dist/vault.js"));
       ({ readSettings, syncLinuxAutostart } = await import("blinddrop/dist/owner-files.js"));
+      ({ recreateKeychainItem } = await import("./keychain-item.mjs"));
     } catch {
       failStartup();
       return;
@@ -1200,6 +1785,36 @@ if (!gotSingleInstanceLock) {
     } catch {
       failStartup();
       return;
+    }
+
+    // Before anything reaches safeStorage. Not with --use-mock-keychain, under
+    // which safeStorage uses no Keychain item, and not when HOME is not the
+    // account's home folder (OTHER_HOME): Electron's userData folder does not
+    // follow HOME on macOS while `security`'s keychain search list does, so an
+    // overridden HOME would miss the real login keychain and still write the
+    // one-time record in the real account's data folder. Skipping leaves no
+    // record so a normal launch still runs the step. The record goes in
+    // Electron's own data folder, not the configuration folder, where Restore
+    // Setup refuses a file it does not expect; the development and public
+    // builds share that data folder and the Keychain item.
+    let keychainStep = null;
+    if (process.platform === "darwin" && !MOCK_KEYCHAIN && !OTHER_HOME) {
+      try {
+        const step = recreateKeychainItem({
+          configDir,
+          recordDir: app.getPath("userData"),
+          executable: process.execPath,
+          service: `${app.getName()} Safe Storage`,
+        });
+        if (step !== null) {
+          const current = { settled: false };
+          keychainItem = current;
+          keychainStep = step.catch(() => null).finally(() => { current.settled = true; });
+        }
+      } catch {
+        // Never blocks startup; nothing changed, and the next launch tries again.
+        keychainItem = null;
+      }
     }
 
     try {
@@ -1222,16 +1837,18 @@ if (!gotSingleInstanceLock) {
           refreshWindows();
         },
         quickUnlock: {
-          isEncryptionAvailable,
+          // Asked only before sealing (Settings → Vaults → Unlock).
+          isEncryptionAvailable: () => !SEALING_REFUSED && isEncryptionAvailable(),
           encryptString: plainText => {
-            if (!isEncryptionAvailable()) throw new Error("Encryption is not available.");
+            if (SEALING_REFUSED || !isEncryptionAvailable()) throw new Error("Encryption is not available.");
             return safeStorage.encryptString(plainText);
           },
           decryptString: encrypted => {
             if (!isEncryptionAvailable()) throw new Error("Encryption is not available.");
             return safeStorage.decryptString(encrypted);
           },
-          canPromptTouchID,
+          // No touch while the Keychain step runs: its entry could not be unsealed.
+          canPromptTouchID: () => !keychainStepPending() && canPromptTouchID(),
           promptTouchID,
         },
       });
@@ -1253,6 +1870,7 @@ if (!gotSingleInstanceLock) {
       });
       // Host CLIs run in the background; a slow host never delays the window.
       refreshIntegrations();
+      updater = initUpdater();
       registerBridge();
       await applySettings(settings);
       buildMenu();
@@ -1277,6 +1895,14 @@ if (!gotSingleInstanceLock) {
       failStartup();
       return;
     }
-    if (ui !== null) void startUpdates();
+    // Once the Keychain step has cleared the choices: the windows reload them.
+    if (keychainStep !== null) {
+      void keychainStep.then(cleared => {
+        if (ui === null || cleared === null || !cleared.existed) return;
+        refreshWindows();
+        showKeychainNotice(cleared);
+      });
+    }
+    if (ui !== null) updater?.start();
   });
 }

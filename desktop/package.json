@@ -1,7 +1,7 @@
 {
   "name": "blinddrop-desktop",
   "productName": "BlindDrop",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "main": "main.mjs",
@@ -15,10 +15,11 @@
     "@electron-forge/cli": "7.11.2",
     "@electron-forge/maker-deb": "7.11.2",
     "@electron-forge/maker-zip": "7.11.2",
+    "@electron-forge/plugin-fuses": "7.11.2",
+    "@electron/fuses": "1.8.0",
     "electron": "44.12.1"
   },
   "dependencies": {
-    "blinddrop": "file:vendor/blinddrop-0.7.0.tgz",
-    "update-electron-app": "3.3.0"
+    "blinddrop": "file:vendor/blinddrop-0.8.0.tgz"
   }
 }

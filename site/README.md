@@ -19,4 +19,4 @@ node site/build.mjs
 
 Pass `--port <port>` with `--serve` to change the local port, or `--out <dir>` with the build command to write to another directory. The build replaces the output directory, so `--out` accepts only a new or empty directory or an earlier build of this site (one holding its `.nojekyll` and `search-index.json`); for any other non-empty directory it stops with an error and changes nothing.
 
-`.github/workflows/docs.yml` publishes the built site into the public repository's `gh-pages` branch under `docs/` and then asks GitHub for a Pages build, because a push made with a workflow's own token does not start one. The docs are then served at `/blinddrop/docs/` beside the existing website.
+A release publishes the site by hand: build it with `--out` into the `docs/` folder of a checkout of the public repository's `gh-pages` branch, commit, and push that branch. GitHub Pages then serves it at `/blinddrop/docs/` beside the existing website.

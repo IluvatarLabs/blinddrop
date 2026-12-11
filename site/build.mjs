@@ -44,7 +44,7 @@ export const DOC_GROUPS = [
   },
   {
     label: "Guides",
-    description: "Day-to-day workflows for services, agent apps, SDKs, vaults, and OAuth.",
+    description: "Day-to-day workflows for services, agent apps, SDKs, vaults, OAuth, and BlindDrop Team.",
     slugs: [
       "services",
       "agent-apps",
@@ -52,6 +52,7 @@ export const DOC_GROUPS = [
       "unlocking-and-locking",
       "oauth",
       "backup-and-recovery",
+      "team",
     ],
   },
   {
@@ -102,13 +103,17 @@ export const DOC_META = {
     title: "Vaults, backup, and recovery",
     summary: "Vault file locations, setup backups, fresh-install restore, passphrase changes, and Activity.",
   },
+  team: {
+    title: "BlindDrop Team",
+    summary: "Run one team host that holds the team's keys, add and remove members, CI jobs, licenses and limits.",
+  },
   troubleshooting: {
     title: "Troubleshooting",
     summary: "Fixes organized by error code and symptom.",
   },
   reference: {
     title: "Reference",
-    summary: "MCP tools, all 26 error codes, CLI commands, settings fields, shortcuts, and limits.",
+    summary: "MCP tools, all 27 error codes, CLI commands, settings fields, shortcuts, and limits.",
   },
 };
 

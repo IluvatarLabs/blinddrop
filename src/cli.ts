@@ -30,7 +30,7 @@ import {
 } from "./vault-admin.js";
 import { BlindDropError, publicError } from "./errors.js";
 import { connectionUrls, startHttpSession, type HttpSession } from "./http.js";
-import { readOwnerInput } from "./input.js";
+import { readOwnerInput, readStdinSecret } from "./input.js";
 import { serveMcp } from "./mcp.js";
 import { readSettings, writeSettings } from "./owner-files.js";
 import {
@@ -40,6 +40,7 @@ import {
 } from "./oauth-login.js";
 import { deleteSessionFile, writeSessionFile } from "./session-file.js";
 import { createBrokerSession, type BrokerSession } from "./session.js";
+import { joinTeam, readTeamFile, startRelay, TeamLink } from "./team-client.js";
 import type { Connection } from "./types.js";
 import { startOwnerUi, VERSION } from "./ui.js";
 
@@ -600,8 +601,20 @@ async function main(): Promise<void> {
   program
     .command("agent")
     .description("serve BlindDrop's tools over stdio to an agent host, through the running app")
-    .action(async () => {
-      await serveAgent();
+    .option("--team", "serve the joined team host's connections instead (see `team join`)")
+    .action(async (options: { team?: boolean }) => {
+      await serveAgent(options.team === true);
+    });
+
+  const team = program.command("team").description("use a BlindDrop team host from this machine");
+  team
+    .command("join")
+    .description("join a team host with the invite read on stdin (never an argument)")
+    .option("--ssh-key <file>", "SSH private key file for the team host's SSH route")
+    .action(async (options: { sshKey?: string }) => {
+      const invite = await readStdinSecret("Invite:");
+      const joined = joinTeam(invite, options.sshKey === undefined ? {} : { sshKey: options.sshKey });
+      writeLine(`Joined the team host as ${joined.name} (${joined.route.kind === "https" ? joined.route.url : `SSH ${joined.route.host}`}).`);
     });
 
   program
@@ -609,6 +622,7 @@ async function main(): Promise<void> {
     .description("run one command inside an authenticated local BlindDrop session")
     .argument("<connection>", "authorize one exact connection name")
     .option("--app", "use the running BlindDrop app's agent endpoint; never prompts")
+    .option("--team", "with --app: use the joined team host; the command gets a token for this connection only")
     .option("--base-url-env <name>", "also set this environment variable to the local base URL")
     .option("--api-key-env <name>", "also set this environment variable to the session token")
     .option("--port <port>", "loopback port for the local session")
@@ -619,10 +633,33 @@ async function main(): Promise<void> {
       connection: string,
       executable: string,
       args: string[],
-      options: RunOptions & { app?: boolean },
+      options: RunOptions & { app?: boolean; team?: boolean },
       command: Command,
     ) => {
       validateName(connection);
+      if (options.team === true && options.app !== true) throw new BlindDropError("INVALID_INPUT");
+      if (options.team === true) {
+        // The team host's session has its own port and lifetime.
+        if (options.port !== undefined || command.getOptionValueSource("ttl") === "cli") {
+          throw new BlindDropError("INVALID_INPUT");
+        }
+        validateRunEnvironment(options);
+        const joined = readTeamFile();
+        if (joined === undefined) {
+          process.stderr.write("This machine has not joined a BlindDrop team.\n");
+          process.exitCode = 1;
+          return;
+        }
+        // The relay gives the command its own token; the pass stays in this process.
+        const link = new TeamLink();
+        try {
+          const relay = await startRelay(link, joined, connection);
+          process.exitCode = await runChild(relay, connection, executable, args, options, true);
+        } finally {
+          link.close();
+        }
+        return;
+      }
       if (options.app === true) {
         // The app's session has its own port and lifetime.
         if (options.port !== undefined || command.getOptionValueSource("ttl") === "cli") {

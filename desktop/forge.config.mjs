@@ -1,7 +1,75 @@
+import { spawnSync } from "node:child_process";
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { FusesPlugin } from "@electron-forge/plugin-fuses";
+import { FuseV1Options, FuseVersion, getCurrentFuseWire } from "@electron/fuses";
+
+// Electron's fuses, flipped in the copied Electron binary (on macOS, the
+// Electron Framework) by Forge's fuses plugin. Every packaged build is a
+// release build unless BLINDDROP_PROOF_BUILD=1, which builds a proof build;
+// the nodeCliInspect fuse is the only difference between the two.
+// - nodeCliInspect off: the main process ignores --inspect and its relatives
+//   and opens no inspector on SIGUSR1 (or Windows' equivalent). main.mjs then
+//   drops Chromium's remote-debugging and child-launcher switches, which no
+//   fuse covers.
+// - nodeOptions off: Electron ignores NODE_OPTIONS and NODE_EXTRA_CA_CERTS, so
+//   a program that starts the app cannot add a certificate authority it trusts.
+// - Embedded asar integrity validation and only-load-app-from-asar on: the app
+//   runs only from app.asar, whose header must match the hash Packager writes
+//   into the macOS Info.plist and the Windows executable (Electron validates it
+//   on macOS and Windows).
+// - runAsNode stays on: hosts run `blinddrop agent` and the guard through this
+//   executable with ELECTRON_RUN_AS_NODE=1.
+// A proof build keeps nodeCliInspect on so Playwright, which starts the app
+// with --inspect=0 --remote-debugging-port=0, can drive it; it must never ship.
+// release-mac.mjs reads the fuses from the binary and refuses a proof build;
+// on any platform `node_modules/.bin/electron-fuses read --app <executable>`
+// shows them. `npm start` runs Electron's own binary unpackaged and is
+// unaffected.
+const proofSetting = process.env.BLINDDROP_PROOF_BUILD;
+if (proofSetting !== undefined && proofSetting !== "" && proofSetting !== "1") {
+  throw new Error(`BLINDDROP_PROOF_BUILD must be 1 or unset, not "${proofSetting}".`);
+}
+const proofBuild = proofSetting === "1";
+/** The fuses of a release build. */
+export const RELEASE_FUSES = {
+  [FuseV1Options.RunAsNode]: true,
+  [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
+  [FuseV1Options.EnableNodeCliInspectArguments]: false,
+  [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true,
+  [FuseV1Options.OnlyLoadAppFromAsar]: true,
+};
+const BUILD_FUSES = { ...RELEASE_FUSES, [FuseV1Options.EnableNodeCliInspectArguments]: proofBuild };
+
+/** Each fuse this config sets, by name, as an app bundle or Electron executable has it: "on", "off" or another wire state. */
+export async function readFuses(appOrExecutable) {
+  const wire = await getCurrentFuseWire(appOrExecutable);
+  return Object.fromEntries(Object.keys(RELEASE_FUSES).map(index => {
+    const state = String.fromCharCode(wire[Number(index)] ?? 0);
+    return [FuseV1Options[index], state === "1" ? "on" : state === "0" ? "off" : `state ${JSON.stringify(state)}`];
+  }));
+}
+
+/**
+ * Which kind of build an app bundle or Electron executable is, read from its
+ * fuse wire: "release" (every fuse as RELEASE_FUSES), "proof" (the same with
+ * nodeCliInspect on), or "unknown" (anything else, such as 0.7.0 and earlier).
+ * On macOS the wire is in the Electron Framework; @electron/fuses finds it from
+ * the bundle or its executable.
+ */
+export async function buildKind(appOrExecutable) {
+  const fuses = await readFuses(appOrExecutable);
+  const inspect = FuseV1Options[FuseV1Options.EnableNodeCliInspectArguments];
+  const othersMatch = Object.entries(RELEASE_FUSES).every(([index, enabled]) =>
+    FuseV1Options[index] === inspect || fuses[FuseV1Options[index]] === (enabled ? "on" : "off"));
+  if (!othersMatch) return "unknown";
+  if (fuses[inspect] === "off") return "release";
+  if (fuses[inspect] === "on") return "proof";
+  return "unknown";
+}
 
 const signingIdentity = process.env.BLINDDROP_SIGN_IDENTITY;
 const keychainProfile = process.env.BLINDDROP_NOTARY_KEYCHAIN_PROFILE;
@@ -24,12 +92,13 @@ const osxNotarize =
 // The runtime's package manifest names the repository updates come from; a
 // manifest without one gives no updates.
 const runtimeManifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-// update.electronjs.org serves a public repository's GitHub Releases, and
-// Squirrel.Mac installs only an update signed like the running app. The packaged
-// app names that repository, where update-electron-app reads it and the app
-// looks before checking (main.mjs), only in a signed build whose runtime
-// manifest names it (or its ad hoc stamp, which release-mac.mjs signs), so a
-// development or unsigned build never checks for updates.
+// Electron's built-in autoUpdater (Squirrel.Mac, `updater.mjs`) reads a static
+// JSON feed (`RELEASES-darwin-<arch>.json`) from the public repository's GitHub
+// Releases, and Squirrel.Mac installs only an update signed like the running
+// app. The packaged app names that repository, where `main.mjs` reads it before
+// creating the updater, only in a signed build whose runtime manifest names it
+// (or its ad hoc stamp, which release-mac.mjs signs), so a development or
+// unsigned build has no updater and never checks.
 const updateRepository = signed ? runtimeManifest.repository : undefined;
 
 // Least privilege under the hardened runtime, for both signing routes.
@@ -92,6 +161,18 @@ const packagerConfig = {
 // or "-" for the ad hoc stamp release-mac.mjs takes. Do not let Forge guess from
 // unrelated Development or App Store identities.
 if (signed) {
+  // A proof build keeps the Node inspector, and macOS releases the Keychain item
+  // to any build the team signed under this identifier (keychain-item.mjs), so
+  // a proof build signed for distribution would open every user's item to
+  // whoever starts it. A proof build takes only the ad hoc stamp (which a
+  // rehearsal re-signs with Apple Development) or an Apple Development
+  // identity, and is never notarized.
+  if (proofBuild && !adHoc && !signingIdentity.startsWith("Apple Development:")) {
+    throw new Error("BLINDDROP_PROOF_BUILD=1 cannot be signed with this identity: a proof build takes only BLINDDROP_SIGN_IDENTITY=- or an Apple Development identity, never Developer ID.");
+  }
+  if (proofBuild && osxNotarize !== null) {
+    throw new Error("BLINDDROP_PROOF_BUILD=1 cannot be notarized: unset the notarization settings for a proof build.");
+  }
   packagerConfig.osxSign = {
     identity: signingIdentity,
     // "-" is not a Keychain identity for @electron/osx-sign to look up.
@@ -116,7 +197,25 @@ if (signed) {
 
 export default {
   packagerConfig,
+  // Flips the fuses in the copied Electron binary (on macOS, the Electron
+  // Framework) before Packager renames and signs the app. The plugin's own ad hoc
+  // re-signing of an unsigned Apple silicon build is turned off: it runs before
+  // Packager renames the app and rewrites its Info.plist, which leaves the
+  // signature invalid, and macOS then refuses that app any Keychain item
+  // (errSecCSInfoPlistFailed). postPackage runs the same command afterwards.
+  plugins: [new FusesPlugin({ version: FuseVersion.V1, resetAdHocDarwinSignature: false, ...BUILD_FUSES })],
   hooks: {
+    // An unsigned Mac build: the ad hoc signature the modified binary needs to
+    // start on Apple silicon, over the finished app (the plugin's command), so
+    // it stays valid. A signed build is signed by Packager instead.
+    async postPackage(_forgeConfig, { platform, outputPaths }) {
+      if (signed || platform !== "darwin") return;
+      for (const outputPath of outputPaths) {
+        const app = join(outputPath, `${packagerConfig.name}.app`);
+        const result = spawnSync("codesign", ["--sign", "-", "--force", "--preserve-metadata=entitlements,requirements,flags,runtime", "--deep", app], { encoding: "utf8" });
+        if (result.status !== 0) throw new Error(`Ad hoc signing ${app} failed: ${result.stderr}`);
+      }
+    },
     // The copied app, before it is archived and signed.
     async packageAfterCopy(_forgeConfig, buildPath, _electronVersion, platform) {
       if (updateRepository === undefined || platform !== "darwin") return;

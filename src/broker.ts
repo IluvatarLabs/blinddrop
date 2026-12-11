@@ -29,6 +29,7 @@ import type {
   Grant,
   HttpResult,
   Limits,
+  MemberRef,
   ModalInvokeInput,
   ModalInvokeResult,
   PersistSecret,
@@ -132,6 +133,8 @@ interface UseEvent {
   httpStatus: number | null;
   /** The agent operation; the SDK base-URL route counts as execute_http. */
   tool: ConnectionTool;
+  /** The team member who made the call; absent for every single-user call. */
+  member?: MemberRef;
 }
 
 interface EncodedBody {
@@ -457,7 +460,7 @@ export class Broker {
       input?.connection,
       "execute_http",
       this.limits,
-      options.signal,
+      options,
       () => this.validateInputShape(input),
       (connection, active) => this.executeActive(
         input,
@@ -479,7 +482,7 @@ export class Broker {
       input?.connection,
       "execute_http",
       this.streamLimits,
-      options.signal,
+      options,
       () => this.validateInputShape(input),
       (connection, active) => this.executeStreamingActive(
         input,
@@ -504,7 +507,7 @@ export class Broker {
       input?.connection,
       "invoke_modal_function",
       this.limits,
-      options.signal,
+      options,
       () => this.modalArguments(input, extraPatterns),
       (connection, active, prepared) => this.invokeModalActive(
         input.connection,
@@ -518,14 +521,15 @@ export class Broker {
 
   /**
    * Shared accounting for every agent operation: session and input checks,
-   * authorization, the per-connection tool, the concurrency cap, the deadline,
-   * external cancellation and one use event.
+   * authorization (the grant, and a team member's allow list), the
+   * per-connection tool, the concurrency cap, the deadline, external
+   * cancellation and one use event, which names the member when there is one.
    */
   private async executeOperation<P, T>(
     connectionName: unknown,
     tool: ConnectionTool,
     limits: Limits,
-    externalSignal: AbortSignal | undefined,
+    options: ExecuteOptions,
     validate: () => P,
     operation: (
       connection: Connection,
@@ -534,8 +538,20 @@ export class Broker {
     ) => Promise<T>,
   ): Promise<T> {
     const knownConnection = this.knownConnectionName(connectionName);
+    const externalSignal = options.signal;
+    const member = this.memberRef(options.member);
     try {
       this.assertSession();
+      // A member may use only the connections its allow list names; check this
+      // before input validation so disallowed unlocked connections are
+      // indistinguishable from nonexistent ones.
+      if (
+        options.allow !== undefined &&
+        typeof connectionName === "string" &&
+        !options.allow.includes(connectionName)
+      ) {
+        throw new BlindDropError("ACCESS_DENIED");
+      }
       const prepared = validate();
       // Every validator has already required a string connection name.
       const connection = this.authorizedConnection(connectionName as string);
@@ -577,7 +593,7 @@ export class Broker {
 
       try {
         const result = await operation(connection, active, prepared);
-        this.writeUseEvent(knownConnection, tool, "success", null, active.httpStatus);
+        this.writeUseEvent(knownConnection, tool, "success", null, active.httpStatus, member);
         return result;
       } finally {
         clearTimeout(timer);
@@ -588,7 +604,7 @@ export class Broker {
       const safe = error instanceof BlindDropError
         ? error
         : new BlindDropError("INTERNAL_ERROR");
-      this.writeUseEvent(knownConnection, tool, errorOutcome(safe.code), safe.code, null);
+      this.writeUseEvent(knownConnection, tool, errorOutcome(safe.code), safe.code, null, member);
       throw safe;
     }
   }
@@ -1275,12 +1291,24 @@ export class Broker {
     return this.grant;
   }
 
+  /** A copy of the caller's member reference, or undefined for a single-user call. */
+  private memberRef(member: MemberRef | undefined): MemberRef | undefined {
+    if (member === undefined) {
+      return undefined;
+    }
+    if (!isRecord(member) || typeof member.id !== "string" || typeof member.name !== "string") {
+      throw new BlindDropError("INVALID_INPUT");
+    }
+    return { id: member.id, name: member.name };
+  }
+
   private writeUseEvent(
     connection: string | null,
     tool: ConnectionTool,
     outcome: UseEvent["outcome"],
     code: ErrorCode | null,
     httpStatus: number | null,
+    member?: MemberRef,
   ): void {
     if (this.logFd === null) {
       return;
@@ -1293,6 +1321,8 @@ export class Broker {
       code,
       httpStatus,
       tool,
+      // Single-user events keep exactly their earlier fields.
+      ...(member === undefined ? {} : { member }),
     };
     try {
       writeSync(this.logFd, `${JSON.stringify(event)}\n`, undefined, "utf8");

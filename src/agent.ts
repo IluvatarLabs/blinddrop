@@ -25,10 +25,11 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 import { DEFAULT_LIMITS } from "./broker.js";
-import { BlindDropError, isErrorCode } from "./errors.js";
+import { BlindDropError, isErrorCode, LICENSE_LAPSED_MESSAGE } from "./errors.js";
 import { createToolServer, errorResult, MAX_MCP_MESSAGE_BYTES, type ToolName } from "./mcp.js";
 import { readStoredSettings } from "./owner-files.js";
 import { readSessionFile, type SessionFileContents } from "./session-file.js";
+import { readTeamFile, teamFetch, TeamLink, type TeamFile } from "./team-client.js";
 import { defaultVaultPath } from "./vault.js";
 
 /** The unlock wait: the same call every second, up to 20 seconds after the first VAULT_LOCKED. */
@@ -118,6 +119,28 @@ const RUN_INSTRUCTIONS = "For an SDK or CLI program, run it with the command bel
   "session token that is never a provider credential; add --base-url-env NAME or --api-key-env NAME to also set " +
   "the variables the program reads. If the program gets HTTP 423 VAULT_LOCKED, BlindDrop has asked the owner to " +
   "unlock: continue other work and run it again once list_connections shows the connection with available: true.";
+
+/**
+ * `agent --team`'s own instructions, self-contained within 512 characters: the
+ * team host is headless, so a lock needs an admin, and a missing connection is
+ * asked for person to person.
+ */
+const TEAM_CORE_INSTRUCTIONS = "BlindDrop Team uses your team's credentials for you through the team host; you never see them. " +
+  "Call list_connections first, then the tool each connection names, following its example. " +
+  "VAULT_LOCKED means the team host is locked: tell the user a team admin must unlock it, and continue other work. " +
+  "If the team host cannot be reached, or refuses every call with ACCESS_DENIED, tell the user.";
+
+const TEAM_OWNER_INSTRUCTIONS = "For a service list_connections does not show, ask the user to request the connection " +
+  "from a team admin. Ask the user only for task inputs such as placeholder values or Modal arguments, or a decision " +
+  "after an unknown outcome. Never read, copy or ask for the team pass.";
+
+const TEAM_RUN_INSTRUCTIONS = "For an SDK or CLI program, run it with the command below. COMMAND receives " +
+  "BLINDDROP_BASE_URL, the connection's base URL on a local relay, and BLINDDROP_TOKEN, a token for that one " +
+  "connection that works only while the command runs and is never a provider credential; add --base-url-env NAME " +
+  "or --api-key-env NAME to also set the variables the program reads. If the program gets HTTP 423 VAULT_LOCKED, " +
+  "the team host is locked: tell the user a team admin must unlock it.";
+
+const NOT_JOINED = "This machine has not joined a BlindDrop team.";
 
 /** Windows has no `run --app` line until it has been run in the shells agent apps use there. */
 const RUN_UNAVAILABLE_ON_WINDOWS =
@@ -224,18 +247,18 @@ export function appBundle(): string | undefined {
   return resolveAppTarget(process.argv[1], process.execPath, process.platform);
 }
 
-/** The bundled `run --app` command for macOS and Linux, with POSIX quoting. */
-export function formatRunAppCommand(execPath: string, scriptPath: string): string {
+/** The bundled `run --app` command for macOS and Linux, with POSIX quoting; `--team` for the team host. */
+export function formatRunAppCommand(execPath: string, scriptPath: string, team = false): string {
   // The same POSIX quoting the app's staged SKILL.md line uses.
   const quote = (value: string): string => `'${value.replaceAll("'", `'"'"'`)}'`;
-  return `ELECTRON_RUN_AS_NODE=1 ${quote(execPath)} ${quote(posix.resolve(scriptPath))} run --app CONNECTION -- COMMAND`;
+  return `ELECTRON_RUN_AS_NODE=1 ${quote(execPath)} ${quote(posix.resolve(scriptPath))} run --app${team ? " --team" : ""} CONNECTION -- COMMAND`;
 }
 
 /** The exact `run --app` command for this runtime: the bundled one when it runs from an app. */
-export function runAppCommand(): string {
+export function runAppCommand(team = false): string {
   return appBundle() === undefined
-    ? "blinddrop run --app CONNECTION -- COMMAND"
-    : formatRunAppCommand(process.execPath, process.argv[1]);
+    ? `blinddrop run --app${team ? " --team" : ""} CONNECTION -- COMMAND`
+    : formatRunAppCommand(process.execPath, process.argv[1], team);
 }
 
 /**
@@ -245,6 +268,12 @@ export function runAppCommand(): string {
 export function agentInstructions(): string {
   const run = process.platform === "win32" ? [RUN_UNAVAILABLE_ON_WINDOWS] : [RUN_INSTRUCTIONS, runAppCommand()];
   return [CORE_INSTRUCTIONS, "", OWNER_INSTRUCTIONS, "", ...run].join("\n");
+}
+
+/** `agent --team`'s instructions, in the same order and limits. */
+export function teamAgentInstructions(): string {
+  const run = process.platform === "win32" ? [RUN_UNAVAILABLE_ON_WINDOWS] : [TEAM_RUN_INSTRUCTIONS, runAppCommand(true)];
+  return [TEAM_CORE_INSTRUCTIONS, "", TEAM_OWNER_INSTRUCTIONS, "", ...run].join("\n");
 }
 
 /** Only `sessionFile: false` turns agent access off; an unreadable file does not. */
@@ -404,25 +433,44 @@ function refused(error: unknown): boolean {
 /** The app's static JSON error reply as the app's MCP error result. */
 function replyResult(error: SdkHttpError): CallToolResult {
   let code: unknown;
+  let message: unknown;
   try {
     const text = (error.data as { text?: unknown } | undefined)?.text;
-    code = (JSON.parse(String(text)) as { error?: { code?: unknown } }).error?.code;
+    const parsed = JSON.parse(String(text)) as { error?: { code?: unknown; message?: unknown } };
+    code = parsed.error?.code;
+    message = parsed.error?.message;
   } catch {
     code = undefined;
+    message = undefined;
+  }
+  if (code === "ACCESS_DENIED" && message === LICENSE_LAPSED_MESSAGE) {
+    return errorResult(new BlindDropError("ACCESS_DENIED", LICENSE_LAPSED_MESSAGE));
   }
   return errorResult(new BlindDropError(isErrorCode(code) ? code : "UPSTREAM_ERROR"));
 }
 
+/** Where one call goes: the endpoint's MCP URL, its credential, and, for a team host, the fetch that carries its trust. */
+interface Target {
+  mcpUrl: string;
+  token: string;
+  fetch?: (input: string | URL, init?: RequestInit) => Promise<Response>;
+}
+
 /** One call on one official client, closed when the host cancels and when the call ends. */
 async function send(
-  session: SessionFileContents,
+  session: Target,
   name: ToolName | "request_connection",
   input: unknown,
   signal: AbortSignal,
 ): Promise<Sent> {
-  const client = new Client({ name: "blinddrop-agent", version: "0.7.0" });
+  const client = new Client({ name: "blinddrop-agent", version: "0.8.0" });
   const transport = new StreamableHTTPClientTransport(new URL(session.mcpUrl), {
-    requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
+    // A new connection for every request: never one the app may be closing as
+    // idle. An unlock holds the app's event loop for seconds on a loaded
+    // machine; a request written meanwhile on a kept-alive connection is reset
+    // when the app's idle timer fires first, before the app has read it.
+    requestInit: { headers: { Authorization: `Bearer ${session.token}`, Connection: "close" } },
+    ...(session.fetch === undefined ? {} : { fetch: session.fetch }),
   });
   // Closing aborts the in-flight request, which the endpoint treats as a disconnect.
   const close = (): void => { void client.close().catch(() => undefined); };
@@ -501,14 +549,75 @@ async function forward(name: ToolName | "request_connection", input: unknown, si
   }
 }
 
-/** Serves until stdin ends; every failure is a tool result, never an exit. */
-export async function serveAgent(): Promise<void> {
+/**
+ * `agent --team`: one call to the team host. `team.json` is read for each
+ * call, so a new `team join` applies without a restart. The probe runs first;
+ * if the host cannot be reached the call is not sent. The host's answer comes
+ * back unchanged and is never sent again: no app launch, no session file and
+ * no unlock wait, since a headless host's lock needs an admin.
+ */
+async function forwardTeam(link: TeamLink, name: ToolName, input: unknown, signal: AbortSignal): Promise<CallToolResult> {
+  let team: TeamFile | undefined;
+  try {
+    team = readTeamFile();
+  } catch (error) {
+    return errorResult(signal.aborted ? new BlindDropError("SESSION_CLOSED") : error);
+  }
+  if (team === undefined) return textError(NOT_JOINED);
+  return callTeam(link, team, name, input, signal);
+}
+
+/** One call to the team host with `team`'s route and pass; the host's answer, never sent again. */
+async function callTeam(link: TeamLink, team: TeamFile, name: ToolName, input: unknown, signal: AbortSignal): Promise<CallToolResult> {
+  try {
+    const endpoint = await link.reach(team, signal);
+    const sent = await send({
+      mcpUrl: new URL("/mcp", endpoint.url).href,
+      token: endpoint.pass,
+      fetch: teamFetch(endpoint),
+    }, name, input, signal);
+    if (signal.aborted) return errorResult(new BlindDropError("SESSION_CLOSED"));
+    // A refused connection after the probe passed: the host went away; nothing was written.
+    if (sent.kind === "refused") return errorResult(new BlindDropError("HOST_UNREACHABLE"));
+    return sent.result;
+  } catch (error) {
+    return errorResult(signal.aborted ? new BlindDropError("SESSION_CLOSED") : error);
+  }
+}
+
+/**
+ * The desktop app's Settings → Team check of an invite before it is saved:
+ * one `list_connections` call with the invite's route and pass, through the
+ * same probe, link and client as each `agent --team` call. HOST_UNREACHABLE
+ * when the probe fails; ACCESS_DENIED when the host refuses the pass.
+ */
+export async function checkTeam(team: TeamFile, signal: AbortSignal): Promise<CallToolResult> {
+  const link = new TeamLink();
+  try {
+    return await callTeam(link, team, "list_connections", {}, signal);
+  } finally {
+    link.close();
+  }
+}
+
+/**
+ * Serves until stdin ends; every failure is a tool result, never an exit.
+ * `team`: the team host's tools (no `request_connection`) and instructions,
+ * through this process's own link.
+ */
+export async function serveAgent(team = false): Promise<void> {
   const stopping = new AbortController();
-  const server = createToolServer(
-    (name, input, signal) => forward(name, input, AbortSignal.any([signal, stopping.signal])),
-    agentInstructions(),
-    (input, signal) => forward("request_connection", input, AbortSignal.any([signal, stopping.signal])),
-  );
+  const link = team ? new TeamLink() : undefined;
+  const server = link !== undefined
+    ? createToolServer(
+      (name, input, signal) => forwardTeam(link, name, input, AbortSignal.any([signal, stopping.signal])),
+      teamAgentInstructions(),
+    )
+    : createToolServer(
+      (name, input, signal) => forward(name, input, AbortSignal.any([signal, stopping.signal])),
+      agentInstructions(),
+      (input, signal) => forward("request_connection", input, AbortSignal.any([signal, stopping.signal])),
+    );
   const transport = new StdioServerTransport(process.stdin, process.stdout, {
     maxBufferSize: MAX_MCP_MESSAGE_BYTES,
   });
@@ -520,14 +629,25 @@ export async function serveAgent(): Promise<void> {
     shuttingDown = true;
     process.stdin.off("end", onInputEnd);
     process.stdin.off("close", onInputEnd);
+    if (link !== undefined) {
+      process.off("SIGINT", onInputEnd);
+      process.off("SIGTERM", onInputEnd);
+    }
     stopping.abort();
     await server.close().catch(() => undefined);
+    // The SSH forward is this process's child and ends with it.
+    link?.close();
     process.stdin.destroy();
     finish();
   };
   const onInputEnd = (): void => { void shutdown(); };
   process.stdin.once("end", onInputEnd);
   process.stdin.once("close", onInputEnd);
+  if (link !== undefined) {
+    // A signal must still stop the forward child.
+    process.once("SIGINT", onInputEnd);
+    process.once("SIGTERM", onInputEnd);
+  }
   server.server.onclose = () => { void shutdown(); };
   server.server.onerror = () => { process.stderr.write("MCP transport error.\n"); };
   await server.connect(transport);

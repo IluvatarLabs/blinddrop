@@ -7,6 +7,8 @@
 import { randomBytes, randomInt } from "node:crypto";
 import {
   closeSync,
+  constants as fsConstants,
+  fchmodSync,
   fstatSync,
   fsyncSync,
   mkdirSync,
@@ -17,6 +19,7 @@ import {
   truncateSync,
   unlinkSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
@@ -71,16 +74,48 @@ export interface GroupsMeta {
   connections: Record<string, string[]>;
 }
 
+/**
+ * One activity entry as the reader returns it. A team host's refusal of a
+ * presented member pass (`refusal: true`) carries no grant, connection, tool or
+ * HTTP status; it reads as a denied `ACCESS_DENIED`.
+ */
 export interface UseEventRecord {
   timestamp: string;
-  grantId: string;
+  /** Null only for a refusal. */
+  grantId: string | null;
   connection: string | null;
   outcome: "success" | "denied" | "blocked" | "failed";
   code: string | null;
   httpStatus: number | null;
   /** Absent in events written before 0.6.2. */
   tool: string | null;
+  /** The team member: the caller of a use, or the removed member a refused pass belonged to. Null otherwise. */
+  member: { id: string; name: string } | null;
+  refusal: boolean;
+  /**
+   * For a counted refusal record only: how many refusals past the per-minute
+   * bound it stands for, and the removed members named among them. Null on
+   * every other entry.
+   */
+  count: number | null;
+  members: { id: string; name: string }[] | null;
 }
+
+/**
+ * A team host's own files in the config directory, written by the separate
+ * `blinddrop-team` package: its members (pass hashes only) and its license file. Core
+ * never reads their contents; Back Up Setup and Restore Setup carry them.
+ */
+export const MEMBERS_FILE = "members.json";
+export const TEAM_LICENSE_FILE = "team.license";
+
+/**
+ * A team member's files in its own config directory (src/team-client.ts): the
+ * joined team (route and pass, mode 0600) and the host key its SSH forward
+ * checks. They belong to this machine and are never part of a setup.
+ */
+export const TEAM_CLIENT_FILE = "team.json";
+export const TEAM_KNOWN_HOSTS_FILE = "team_known_hosts";
 
 const DYNAMIC_PORT_MIN = 49_152;
 const DYNAMIC_PORT_MAX_EXCLUSIVE = 65_536;
@@ -159,6 +194,8 @@ const GroupsSchema = z
   })
   .strict();
 
+const MemberSchema = z.object({ id: z.string(), name: z.string() }).strict();
+
 const UseEventSchema = z
   .object({
     timestamp: z.string(),
@@ -168,6 +205,25 @@ const UseEventSchema = z
     code: z.string().nullable(),
     httpStatus: z.number().int().min(100).max(999).nullable().optional(),
     tool: z.enum(["execute_http", "invoke_modal_function"]).optional(),
+    member: MemberSchema.optional(),
+  })
+  .strict();
+
+/** The most removed members one counted refusal record names. */
+const MAX_COUNTED_MEMBERS = 32;
+
+/**
+ * A refused member pass on a team host: written by `appendRefusal`, never by a
+ * broker. A counted record (`count`) stands for the refusals past the
+ * per-minute bound, with the removed members named among them.
+ */
+const RefusalSchema = z
+  .object({
+    timestamp: z.string(),
+    refusal: z.literal(true),
+    member: MemberSchema.nullable(),
+    count: z.number().int().positive().optional(),
+    members: z.array(MemberSchema).max(MAX_COUNTED_MEMBERS).optional(),
   })
   .strict();
 
@@ -421,9 +477,152 @@ function tailEvents(logPath: string): UseEventRecord[] {
       continue;
     }
     const parsed = UseEventSchema.safeParse(value);
-    if (parsed.success) events.push({ ...parsed.data, httpStatus: parsed.data.httpStatus ?? null, tool: parsed.data.tool ?? null });
+    if (parsed.success) {
+      events.push({
+        ...parsed.data,
+        httpStatus: parsed.data.httpStatus ?? null,
+        tool: parsed.data.tool ?? null,
+        member: parsed.data.member ?? null,
+        refusal: false,
+        count: null,
+        members: null,
+      });
+      continue;
+    }
+    const refusal = RefusalSchema.safeParse(value);
+    if (refusal.success) {
+      events.push({
+        timestamp: refusal.data.timestamp,
+        grantId: null,
+        connection: null,
+        outcome: "denied",
+        code: "ACCESS_DENIED",
+        httpStatus: null,
+        tool: null,
+        member: refusal.data.member,
+        refusal: true,
+        count: refusal.data.count ?? null,
+        members: refusal.data.count === undefined ? null : refusal.data.members ?? [],
+      });
+    }
   }
   return events;
+}
+
+type MemberName = { id: string; name: string };
+
+/**
+ * Appends one refusal record: a team host refused a presented member pass
+ * before anything else. `member` is the removed member the pass belonged to,
+ * when the admission function knows it. `counted` makes it the record of the
+ * refusals past the bound (see {@link RefusalLog}). One synchronous append, as
+ * a broker writes its use events.
+ */
+export function appendRefusal(
+  logPath: string,
+  member: MemberName | null,
+  counted?: { count: number; members: MemberName[] },
+): void {
+  assertPath(logPath);
+  const record = {
+    timestamp: new Date().toISOString(),
+    refusal: true as const,
+    member: member === null ? null : { id: member.id, name: member.name },
+    ...(counted === undefined ? {} : {
+      count: counted.count,
+      members: counted.members.map(named => ({ id: named.id, name: named.name })),
+    }),
+  };
+  if (!RefusalSchema.safeParse(record).success) throw new BlindDropError("INVALID_INPUT");
+  let descriptor: number | undefined;
+  try {
+    descriptor = openSync(logPath, fsConstants.O_APPEND | fsConstants.O_CREAT | fsConstants.O_WRONLY, 0o600);
+    if (process.platform !== "win32") fchmodSync(descriptor, 0o600);
+    writeSync(descriptor, `${JSON.stringify(record)}\n`, undefined, "utf8");
+  } catch {
+    throw new BlindDropError("STORAGE_ERROR");
+  } finally {
+    if (descriptor !== undefined) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        // The append has already produced its result or its safe error.
+      }
+    }
+  }
+}
+
+/**
+ * Refusal records written per minute for a whole team listener. A team host
+ * reachable from the internet gets bad passes from anyone, so the log is
+ * bounded: 10 records a minute show the pattern and its first named members,
+ * and a flood adds at most 11 records (about 1.3 KB) a minute, under 2 MB a
+ * day, instead of one record per request.
+ */
+export const REFUSAL_RECORDS_PER_MINUTE = 10;
+const REFUSAL_WINDOW_MS = 60_000;
+
+/**
+ * The team listener's refusal log. Within a minute (from the first refusal
+ * after the last minute ended) the first {@link REFUSAL_RECORDS_PER_MINUTE}
+ * refusals are written one record each; the rest are only counted, and the
+ * count, with the removed members named among them, is written as one record
+ * when the minute ends or the runtime closes. A write failure is reported on
+ * stderr; it never changes the refusal itself.
+ */
+export class RefusalLog {
+  private windowEnd = 0;
+  private written = 0;
+  private counted = 0;
+  private readonly named = new Map<string, MemberName>();
+  private timer: NodeJS.Timeout | undefined;
+
+  constructor(private readonly logPath: string) {}
+
+  refused(member: MemberName | null): void {
+    const now = performance.now();
+    if (now >= this.windowEnd) {
+      this.flush();
+      this.windowEnd = now + REFUSAL_WINDOW_MS;
+      this.written = 0;
+    }
+    if (this.written < REFUSAL_RECORDS_PER_MINUTE) {
+      this.written += 1;
+      this.write(member);
+      return;
+    }
+    this.counted += 1;
+    if (member !== null && !this.named.has(member.id) && this.named.size < MAX_COUNTED_MEMBERS) {
+      this.named.set(member.id, { id: member.id, name: member.name });
+    }
+    if (this.timer === undefined) {
+      this.timer = setTimeout(() => this.flush(), Math.max(0, this.windowEnd - now));
+      this.timer.unref();
+    }
+  }
+
+  /** Writes the pending count, if any, as one record. */
+  flush(): void {
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+    if (this.counted === 0) return;
+    const counted = { count: this.counted, members: [...this.named.values()] };
+    this.counted = 0;
+    this.named.clear();
+    this.write(null, counted);
+  }
+
+  private write(member: MemberName | null, counted?: { count: number; members: MemberName[] }): void {
+    try {
+      appendRefusal(this.logPath, member, counted);
+    } catch {
+      try {
+        process.stderr.write("BlindDrop warning: refusal log write failed.\n");
+      } catch {
+        // No further safe reporting channel is available.
+      }
+    }
+  }
 }
 
 export function readActivity(

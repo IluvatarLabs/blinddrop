@@ -1,6 +1,6 @@
 {
   "name": "blinddrop",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Use encrypted local credentials through BlindDrop without exposing them to agents.",
   "homepage": "https://github.com/IluvatarLabs/blinddrop#readme",
   "license": "Apache-2.0",

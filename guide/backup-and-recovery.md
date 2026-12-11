@@ -38,12 +38,14 @@ What **Back up setup…** saves:
 
 - Every registered encrypted vault file (each keeping its own passphrase)
 - `vaults.json`, `connections.json`, `groups.json`, and `settings.json`
+- `members.json` and `team.license` when present on a [BlindDrop Team](team.md) host
 
 What it excludes:
 
 - `session.json` (live session tokens)
 - `quick-unlock.json` (Touch ID / Without asking sealed passphrases)
 - `vault.enc.events.jsonl` (Activity log)
+- `team.json` and `team_known_hosts` (member-machine team join files)
 
 While the backup collects its files, any agent requests running at that moment are aborted and new agent calls receive `BUSY` without raising an unlock prompt. If any registered vault file is missing or unreadable, the entire backup fails rather than saving an incomplete folder.
 
@@ -59,7 +61,7 @@ How restore behaves:
 - Validates the folder and every encrypted vault envelope before changing anything.
 - Copies all vaults into `~/.config/blinddrop/`, rebases their paths in `vaults.json` and `settings.json`, and applies your saved port and **Agent access** preferences.
 - Leaves every vault **locked** and resets unlock mode to **Passphrase** (any existing `quick-unlock.json` is deleted).
-- Allows restoring even if you changed Appearance or other preferences on first launch (the backup replaces those preferences) or if `integrations/` / `session.json` already exist (restore preserves `integrations/`).
+- Allows restoring even if you changed Appearance or other preferences on first launch (the backup replaces those preferences) or if `integrations/`, `session.json`, or member team files (`team.json`, `team_known_hosts`) already exist (restore preserves `integrations/`, `team.json`, and `team_known_hosts`, and restores `members.json` and `team.license` when present in the backup).
 - **Never overwrites or merges existing data:** if vaults, registrations, connections, groups, or unknown files already exist in `~/.config/blinddrop/`, restore refuses.
 
 After restoring, unlock each vault with its original passphrase.

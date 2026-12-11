@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Requires BlindDrop's MCP server, `blinddrop agent`, which BlindDrop's agent integration installs, and an agent host that runs local stdio MCP servers.
 metadata:
   component: agent-credential-use
-  version: "0.7.0"
+  version: "0.8.0"
 ---
 
 # BlindDrop: use credentials you are not allowed to read
