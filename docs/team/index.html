@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindDrop Team — BlindDrop</title>
+<meta name="description" content="Run one team host that holds the team's keys, add and remove members, CI jobs, licenses and limits.">
+<link rel="icon" type="image/png" href="../assets/app.png">
+<link rel="stylesheet" href="../styles.css">
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem("blinddrop-docs-theme");
+    if (saved === "light" || saved === "dark") {
+      document.documentElement.setAttribute("data-theme", saved);
+    }
+  } catch {}
+})();
+</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-EPFQSSMR2R"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-EPFQSSMR2R');
+</script>
+</head>
+<body data-rel-prefix="../">
+<header class="topbar">
+  <div class="topbar-left">
+    <a class="brand" href="../">
+      <img src="../assets/app.png" width="24" height="24" alt="" class="brand-icon">
+      <span>BlindDrop</span>
+    </a>
+    <span class="topbar-sep" aria-hidden="true"></span>
+    <a class="topbar-docs" href="../">Documentation</a>
+  </div>
+  <div class="topbar-right">
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop/releases/latest" target="_blank" rel="noopener noreferrer">Download</a>
+    <a class="topbar-link" href="https://github.com/IluvatarLabs/blinddrop" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <button type="button" class="theme-btn" id="theme-toggle" aria-label="Switch color theme" title="Switch color theme">Theme</button>
+  </div>
+</header>
+
+<details class="mobile-nav">
+  <summary>Browse documentation</summary>
+  <div class="mobile-nav-inner">
+    <nav aria-label="Documentation"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li><li data-nav-item data-slug="team" data-title="blinddrop team"><a href="../team/" class="active" aria-current="page">BlindDrop Team</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </div>
+</details>
+
+<div class="shell">
+  <aside class="sidebar" aria-label="Documentation">
+    <div class="search-wrap">
+      <label class="sr-only" for="docs-search">Search documentation</label>
+      <input type="search" id="docs-search" placeholder="Search docs (/)" autocomplete="off" spellcheck="false">
+      <div class="search-results" id="search-results" hidden></div>
+    </div>
+    <nav class="nav-list" id="nav-list"><section class="nav-group" data-nav-group><h2>Get started</h2><ul><li data-nav-item data-slug="overview" data-title="overview"><a href="../overview/">Overview</a></li><li data-nav-item data-slug="install" data-title="install"><a href="../install/">Install</a></li><li data-nav-item data-slug="quick-start" data-title="quick start"><a href="../quick-start/">Quick start</a></li><li data-nav-item data-slug="comparison" data-title="how blinddrop compares"><a href="../comparison/">How BlindDrop compares</a></li></ul></section><section class="nav-group" data-nav-group><h2>Guides</h2><ul><li data-nav-item data-slug="services" data-title="adding services"><a href="../services/">Adding services</a></li><li data-nav-item data-slug="agent-apps" data-title="connecting agent apps"><a href="../agent-apps/">Connecting agent apps</a></li><li data-nav-item data-slug="programs-and-sdks" data-title="programs and sdks"><a href="../programs-and-sdks/">Programs and SDKs</a></li><li data-nav-item data-slug="unlocking-and-locking" data-title="unlocking, touch id, and locking"><a href="../unlocking-and-locking/">Unlocking, Touch ID, and locking</a></li><li data-nav-item data-slug="oauth" data-title="oauth sign-ins"><a href="../oauth/">OAuth sign-ins</a></li><li data-nav-item data-slug="backup-and-recovery" data-title="vaults, backup, and recovery"><a href="../backup-and-recovery/">Vaults, backup, and recovery</a></li><li data-nav-item data-slug="team" data-title="blinddrop team"><a href="../team/" class="active" aria-current="page">BlindDrop Team</a></li></ul></section><section class="nav-group" data-nav-group><h2>Reference</h2><ul><li data-nav-item data-slug="troubleshooting" data-title="troubleshooting"><a href="../troubleshooting/">Troubleshooting</a></li><li data-nav-item data-slug="reference" data-title="reference"><a href="../reference/">Reference</a></li></ul></section></nav>
+  </aside>
+
+  <main class="content">
+    
+    <article class="article">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="../">Docs</a>
+        <span aria-hidden="true">/</span>
+        <span>BlindDrop Team</span>
+      </nav>
+      <header class="article-head">
+        <h1>BlindDrop Team</h1>
+        <p class="article-summary">Run one team host that holds the team's keys, add and remove members, CI jobs, licenses and limits.</p>
+        <div class="article-meta">
+          <span>Source: <code>guide/team.md</code></span>
+          <a href="https://github.com/IluvatarLabs/blinddrop/edit/main/guide/team.md" target="_blank" rel="noopener noreferrer">Edit on GitHub</a>
+        </div>
+      </header>
+      <div class="prose"><p>BlindDrop Team lets a team keep its API keys on one machine and let every teammate's agent, every CI job and other machines use them, without any of those machines ever holding a key. Removing a person is one command: their pass is refused at once, their running calls stop, and no provider key is rotated. One activity log shows which member used which connection, when, and with what result.</p>
+<p>It is the same BlindDrop owner runtime, run by the separate <code>blinddrop-team</code> package as a <strong>team host</strong> on an always-on Linux machine or Mac the team already has. Members use the free BlindDrop they already have.</p>
+<ul>
+<li><strong>Price:</strong> free for one person with any number of their own machines and CI jobs. A team of two or more people pays $8 per person per month, billed yearly; machines are always free. See <a href="#licenses">Licenses</a>.</li>
+<li><strong>Licenses:</strong> BlindDrop itself, including the member client every teammate uses (<code>team join</code>, <code>agent --team</code>, <code>run --app --team</code>), is open source under the Apache License 2.0. The team host, <code>blinddrop-team</code>, is a separate package: source-available under its own license, free for one person and paid for a team. Its source and releases are at https://github.com/IluvatarLabs/blinddrop-team.</li>
+<li><strong>Nothing hosted by us:</strong> the host runs on your machine and contacts no server of ours; the license is a signed file checked offline.</li>
+</ul>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to How it works">#</a></h2>
+<div class="code-block"><div class="code-head"><span></span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-text">member machine                                 team host (holds the keys)
+agent app ─ stdio ─ blinddrop agent --team          blinddrop-team serve
+                 │ (pass from team.json)         (owner runtime on 127.0.0.1)
+                 ├─ HTTPS ═ your proxy/tunnel ═══┤ pass → member, or 403
+                 └─ ssh -L ═══ SSH ═══ sshd ═════┘ the host attaches the key
+                                                   └─ HTTPS → the provider</code></pre></div>
+<ul>
+<li>The host listens on <code>127.0.0.1</code> only: an <strong>agent port</strong> for members and an <strong>owner page port</strong> for admins. BlindDrop opens no network listener of its own; members reach the agent port through an HTTPS front you already run (the first route below) or an SSH forward (the second).</li>
+<li>Each member has a <strong>pass</strong>: 32 random bytes, stored on the host only as a hash. A member may be limited to named connections.</li>
+<li>A member's machine holds its pass and the route to the host, never a provider key.</li>
+</ul>
+<h2 id="before-you-start">Before you start<a class="anchor" href="#before-you-start" aria-label="Link to Before you start">#</a></h2>
+<ul>
+<li>An always-on Linux machine or Mac for the host, with Node.js 22.13 or later (22.x line) or 23.5 or later.</li>
+<li>A dedicated, unprivileged account on it to run the host (below: <code>blinddrop</code>). The host keeps its vault, configuration, members and license in that account's <code>~/.config/blinddrop/</code>, and writes the running owner page's address file <code>owner.json</code> beside it in <code>~/.config/blinddrop-team/</code>.</li>
+<li>Members need free BlindDrop: the CLI, or just the app (Mac or Linux).</li>
+<li>Windows is not supported as a host or a member.</li>
+</ul>
+<h2 id="set-up-the-host">Set up the host<a class="anchor" href="#set-up-the-host" aria-label="Link to Set up the host">#</a></h2>
+<p>Run as root (or with <code>sudo</code>) only where marked.</p>
+<h3 id="1-create-the-service-account">1. Create the service account<a class="anchor" href="#1-create-the-service-account" aria-label="Link to 1. Create the service account">#</a></h3>
+<p>On Linux (root):</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">sudo useradd --create-home --shell /bin/bash blinddrop</code></pre></div>
+<p>On a Mac, create a standard user in System Settings → Users &amp; Groups.</p>
+<h3 id="2-install-both-packages">2. Install both packages<a class="anchor" href="#2-install-both-packages" aria-label="Link to 2. Install both packages">#</a></h3>
+<p>As that account, download <code>blinddrop-&lt;version&gt;.tgz</code> from the BlindDrop release and <code>blinddrop-team-&lt;version&gt;.tgz</code> of the same version from the BlindDrop Team release (address above), and install them:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">npm install --global --prefix &quot;$HOME/.local&quot; ./blinddrop-&lt;version&gt;.tgz ./blinddrop-team-&lt;version&gt;.tgz
+export PATH=&quot;$HOME/.local/bin:$PATH&quot;
+blinddrop-team version</code></pre></div>
+<p>Both must be the same version; <code>blinddrop-team</code> refuses to start beside another BlindDrop version.</p>
+<h3 id="3-choose-two-ports">3. Choose two ports<a class="anchor" href="#3-choose-two-ports" aria-label="Link to 3. Choose two ports">#</a></h3>
+<p>Pick two free ports, one for the agent listener and one for the owner page. This guide uses <code>47100</code> and <code>47101</code>.</p>
+<h3 id="4-run-it-as-a-service">4. Run it as a service<a class="anchor" href="#4-run-it-as-a-service" aria-label="Link to 4. Run it as a service">#</a></h3>
+<p>On Linux, a systemd user unit in the service account, <code>~/.config/systemd/user/blinddrop-team.service</code>:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">ini</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-ini">[Unit]
+Description=BlindDrop Team host
+
+[Service]
+ExecStart=%h/.local/bin/blinddrop-team serve --agent-port 47100 --owner-port 47101 --public-host team.example.ts.net
+Restart=on-failure
+
+[Install]
+WantedBy=default.target</code></pre></div>
+<p>Leave out <code>--public-host</code> on the SSH route. Then let it run without a login (root), and start it:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">sudo loginctl enable-linger blinddrop
+sudo systemctl --user -M blinddrop@ daemon-reload
+sudo systemctl --user -M blinddrop@ enable --now blinddrop-team
+sudo journalctl --user -M blinddrop@ -u blinddrop-team -f     # the service log</code></pre></div>
+<p>On a Mac, a launchd property list in the service account, <code>~/Library/LaunchAgents/com.example.blinddrop-team.plist</code>. launchd does not expand <code>~</code>, so replace each <code>SERVICE_HOME</code> with that account's home folder (<code>echo $HOME</code> as the account):</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">xml</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-xml">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;!DOCTYPE plist PUBLIC &quot;-//Apple//DTD PLIST 1.0//EN&quot; &quot;http://www.apple.com/DTDs/PropertyList-1.0.dtd&quot;&gt;
+&lt;plist version=&quot;1.0&quot;&gt;
+&lt;dict&gt;
+  &lt;key&gt;Label&lt;/key&gt;&lt;string&gt;com.example.blinddrop-team&lt;/string&gt;
+  &lt;key&gt;ProgramArguments&lt;/key&gt;
+  &lt;array&gt;
+    &lt;string&gt;SERVICE_HOME/.local/bin/blinddrop-team&lt;/string&gt;
+    &lt;string&gt;serve&lt;/string&gt;
+    &lt;string&gt;--agent-port&lt;/string&gt;&lt;string&gt;47100&lt;/string&gt;
+    &lt;string&gt;--owner-port&lt;/string&gt;&lt;string&gt;47101&lt;/string&gt;
+  &lt;/array&gt;
+  &lt;key&gt;EnvironmentVariables&lt;/key&gt;
+  &lt;dict&gt;&lt;key&gt;PATH&lt;/key&gt;&lt;string&gt;/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin&lt;/string&gt;&lt;/dict&gt;
+  &lt;key&gt;RunAtLoad&lt;/key&gt;&lt;true/&gt;
+  &lt;key&gt;KeepAlive&lt;/key&gt;&lt;true/&gt;
+  &lt;key&gt;Umask&lt;/key&gt;&lt;integer&gt;63&lt;/integer&gt;
+  &lt;key&gt;StandardOutPath&lt;/key&gt;&lt;string&gt;SERVICE_HOME/blinddrop-team.log&lt;/string&gt;
+  &lt;key&gt;StandardErrorPath&lt;/key&gt;&lt;string&gt;SERVICE_HOME/blinddrop-team.log&lt;/string&gt;
+&lt;/dict&gt;
+&lt;/plist&gt;</code></pre></div>
+<p>Setting <code>Umask</code> to <code>63</code> (octal <code>0077</code>) keeps <code>blinddrop-team.log</code> readable only by the service account. A LaunchAgent runs while that user is logged in; keep the account logged in on the host.</p>
+<h3 id="5-install-the-license">5. Install the license<a class="anchor" href="#5-install-the-license" aria-label="Link to 5. Install the license">#</a></h3>
+<p>If you have a license file (one person needs none):</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop-team license install ./blinddrop-team.license</code></pre></div>
+<h3 id="6-open-the-owner-page">6. Open the owner page<a class="anchor" href="#6-open-the-owner-page" aria-label="Link to 6. Open the owner page">#</a></h3>
+<p>From your laptop. The host writes the page's address, with its access token, to <code>~/.config/blinddrop-team/owner.json</code>, which only the service account can read:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">ssh -L 47101:127.0.0.1:47101 blinddrop@host.example cat .config/blinddrop-team/owner.json</code></pre></div>
+<p>Keep that SSH session open and open the <code>launchUrl</code> it prints in your browser. Use <code>127.0.0.1</code> exactly as printed, not <code>localhost</code>: the page checks its own address. Create and unlock the team's vault, and add the team's keys with the usual forms and templates.</p>
+<h3 id="7-set-up-the-route-members-use">7. Set up the route members use<a class="anchor" href="#7-set-up-the-route-members-use" aria-label="Link to 7. Set up the route members use">#</a></h3>
+<p>Either <a href="#route-1-https-through-your-own-front">HTTPS</a> or <a href="#route-2-ssh-with-a-forward-only-account">SSH</a>.</p>
+<h3 id="after-a-restart">After a restart<a class="anchor" href="#after-a-restart" aria-label="Link to After a restart">#</a></h3>
+<p>The host starts locked. Members get <code>VAULT_LOCKED</code>, and their agents tell them the team host needs an admin. From any SSH session as the service account:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop-team unlock      # asks for each locked vault's passphrase, hidden
+blinddrop-team lock        # the emergency stop: every member stops at once</code></pre></div>
+<h2 id="route-1-https-through-your-own-front">Route 1: HTTPS through your own front<a class="anchor" href="#route-1-https-through-your-own-front" aria-label="Link to Route 1: HTTPS through your own front">#</a></h2>
+<p>Put the agent port, and only the agent port, behind HTTPS you already run, and give the host that name with <code>--public-host</code>. Never expose the owner page port.</p>
+<ul>
+<li><strong>Tailscale Serve</strong> (on the host): <code>tailscale serve --bg 47100</code>, then <code>--public-host</code> is the machine's tailnet name, such as <code>team.example.ts.net</code>.</li>
+<li><strong>Caddy</strong> (on the host or in front of it), with this site block:</li>
+</ul>
+<div class="code-block"><div class="code-head"><span></span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-text">team.example.com {
+    reverse_proxy 127.0.0.1:47100
+}</code></pre></div>
+<ul>
+<li><strong>A tunnel</strong> your team already has (Cloudflare Tunnel, ngrok): point it at <code>http://127.0.0.1:47100</code> and use its public name.</li>
+</ul>
+<p>The host accepts that one name in the <code>Host</code> header whether or not the proxy rewrites it. If your front's certificate is signed by your own certificate authority (Caddy's internal CA, a company CA), give it to each invite with <code>--ca FILE</code>; members trust it only for calls to the team host.</p>
+<p>On this route the pass alone admits anyone who can reach the front: a tailnet limits that to your tailnet; a public tunnel does not.</p>
+<h2 id="route-2-ssh-with-a-forward-only-account">Route 2: SSH with a forward-only account<a class="anchor" href="#route-2-ssh-with-a-forward-only-account" aria-label="Link to Route 2: SSH with a forward-only account">#</a></h2>
+<p>For a team with no HTTPS front. Members' SSH keys never go in the service account: they go in a second account that can only forward to the agent port.</p>
+<ol>
+<li>Create the account (root): <code>sudo useradd --create-home --shell /usr/sbin/nologin blinddrop-fwd</code>.</li>
+<li>Add this block at the end of <code>/etc/ssh/sshd_config</code> (root), with your agent port, then reload sshd (<code>sudo systemctl reload ssh</code>):</li>
+</ol>
+<div class="code-block"><div class="code-head"><span></span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-text">Match User blinddrop-fwd
+    AllowTcpForwarding local
+    AllowStreamLocalForwarding no
+    PermitOpen 127.0.0.1:47100
+    PermitTTY no
+    X11Forwarding no</code></pre></div>
+<ol start="3">
+<li>For each member, add their SSH public key to <code>~blinddrop-fwd/.ssh/authorized_keys</code> as one line (<code>member add</code> prints it):</li>
+</ol>
+<div class="code-block"><div class="code-head"><span></span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-text">command=&quot;/bin/false&quot;,restrict,port-forwarding,permitopen=&quot;127.0.0.1:47100&quot; ssh-ed25519 AAAA… alice@laptop</code></pre></div>
+<p><code>restrict</code> alone does not stop a key from running a command, which is why the line also names <code>command</code>; the <code>Match</code> block keeps a key line typed without <code>permitopen</code> limited too. Removing a member's key line is hygiene: an SSH connection already open outlives it. The pass is what removal revokes.</p>
+<h2 id="add-a-person">Add a person<a class="anchor" href="#add-a-person" aria-label="Link to Add a person">#</a></h2>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop-team member add alice                                   # HTTPS, the --public-host name
+blinddrop-team member add alice --https https://team.example.com --ca ./caddy-root.crt
+blinddrop-team member add jo --ssh blinddrop-fwd@host.example     # SSH route</code></pre></div>
+<p>It prints an <strong>invite</strong>, which is the member's pass: send it over a channel you trust and keep no copy. It also prints what the member does: in the BlindDrop app, Settings → Team, or the two commands in the CLI form and in the form for the Mac app in Terminal.</p>
+<p><strong>With the BlindDrop app</strong> (0.8.0 or later, Mac or Linux), the member opens <strong>Settings → Team</strong>, pastes the invite and clicks <strong>Join</strong>. BlindDrop checks the invite with the team host and saves nothing if the host refuses it or cannot be reached. It then adds the team server to each agent app it finds: Claude Code, Codex, Gemini CLI and Grok Build. If Claude Code or Codex already has a server named <code>blinddrop-team</code> that BlindDrop did not add, or Grok Build a plugin of that name, BlindDrop leaves it alone and the page says so: remove it there, then click <strong>Add</strong>. BlindDrop does not check Gemini CLI: its entry of that name is replaced. Start a new agent session to see the team's connections beside your own. The page shows the host's address and route, never the pass. On the SSH route the app uses your default SSH key; to use another key file, join with the CLI's <code>team join --ssh-key</code>, as the page says.</p>
+<p><strong>With the CLI</strong>, the member runs, on their machine:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop team join
+claude mcp add --scope user blinddrop-team -- blinddrop agent --team</code></pre></div>
+<p>(or <code>codex mcp add blinddrop-team -- blinddrop agent --team</code> for Codex). The first asks for the invite at a hidden prompt (or reads it from standard input when piped): paste it and press Enter. Their agent then sees the team's connections beside their personal ones, and SDKs and command-line tools run with <code>blinddrop run --app --team CONNECTION -- COMMAND</code>. That command gives the program a token that works only for that connection and only while the command runs, never the pass.</p>
+<p>A member's BlindDrop keeps two team files in <code>~/.config/blinddrop/</code>, both mode 0600 and belonging to that machine only (Restore Setup keeps them): <code>team.json</code>, the route and the pass, and on the SSH route <code>team_known_hosts</code>, the host key from the invite, which the forward checks strictly. Only one team can be joined at a time; joining again with <code>team join</code> replaces it.</p>
+<p>To leave a team, click <strong>Leave</strong> in <strong>Settings → Team</strong>: it deletes both files and removes the team server from the agent apps the app added it to. With the CLI, delete both files and remove the server with <code>claude mcp remove --scope user blinddrop-team</code> or <code>codex mcp remove blinddrop-team</code>.</p>
+<h2 id="add-a-ci-job">Add a CI job<a class="anchor" href="#add-a-ci-job" aria-label="Link to Add a CI job">#</a></h2>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop-team member add ci-main --machine --allow stripe-test</code></pre></div>
+<p>A machine member may use only the connections named with <code>--allow</code> (without <code>--allow</code>, every connection). Store its invite as a CI secret. A GitHub Actions job on the HTTPS route:</p>
+<div class="code-block"><div class="code-head"><span class="code-lang">yaml</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-yaml">jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Reach the host: on a tailnet, Tailscale's own action; a public tunnel needs nothing.
+      - uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+      - run: |
+          curl -fsSLO https://github.com/IluvatarLabs/blinddrop/releases/download/v&lt;version&gt;/blinddrop-&lt;version&gt;.tgz
+          npm install --global ./blinddrop-&lt;version&gt;.tgz
+          printf '%s\n' &quot;$BLINDDROP_TEAM_INVITE&quot; | blinddrop team join
+        env:
+          BLINDDROP_TEAM_INVITE: ${{ secrets.BLINDDROP_TEAM_INVITE }}
+      - run: blinddrop run --app --team stripe-test -- npm test</code></pre></div>
+<p>GitHub-hosted runners cannot reach a machine on a home or office network without a tailnet, a public tunnel or a public sshd. On the SSH route the job also needs an SSH key whose line is in the forward-only account, as a second secret.</p>
+<h2 id="remove-a-member">Remove a member<a class="anchor" href="#remove-a-member" aria-label="Link to Remove a member">#</a></h2>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop-team member remove alice</code></pre></div>
+<p>Her next call gets 403 at once and any call she has running is stopped. Nobody else is disturbed and no provider key is rotated. On the SSH route, also delete her key line.</p>
+<h2 id="the-log">The log<a class="anchor" href="#the-log" aria-label="Link to The log">#</a></h2>
+<div class="code-block"><div class="code-head"><span class="code-lang">sh</span><button type="button" class="copy-btn" data-copy>Copy</button></div><pre><code class="language-sh">blinddrop-team log --member alice</code></pre></div>
+<p>prints each call (time, member, connection, result, status) and each refused pass (a removed member's, a lapsed person's, or one that belongs to no member, shown as <code>-</code>). A call to an unlocked connection outside a member's <code>--allow</code> list is logged under that member as <code>denied</code> with <code>ACCESS_DENIED</code> (a call to a locked connection outside <code>--allow</code> is refused without asking for an unlock or writing a use event). The member client's reachability check before each call is not logged. Refused passes are recorded one entry each up to 10 a minute; beyond that, one entry counts the rest and names any removed members among them, so a public address flooded with bad passes cannot fill the log. The owner page's Activity view shows the same entries with a Member column.</p>
+<h2 id="licenses">Licenses<a class="anchor" href="#licenses" aria-label="Link to Licenses">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Installed license</th><th>What the host does</th></tr></thead><tbody><tr><td>None</td><td>One person and any number of machines. A second person is refused.</td></tr><tr><td>Valid</td><td>Every member works. A person beyond the licensed number is still added, with a warning; <code>serve</code>, <code>member list</code> and the service log say how many people are over, owed at renewal. The highest number reached is kept.</td></tr><tr><td>Expiring (last 30 days)</td><td>As valid, with a warning.</td></tr><tr><td>Expired, within 60 days</td><td>Every member keeps working; new people beyond the first are refused.</td></tr><tr><td>Expired more than 60 days ago</td><td>Machines and the earliest-added person still on the team keep working; every other person is refused.</td></tr><tr><td>A changed or damaged file</td><td>Counts as none.</td></tr></tbody></table></div>
+<p><code>blinddrop-team license show</code> shows the installed license. Install a renewed or updated file with <code>license install</code> (it refuses an already-lapsed license or an earlier expiry over a valid one unless <code>--force</code> is passed); it takes effect at once. Machine members are free and not counted; registering a person as a machine breaks the license terms.</p>
+<h2 id="back-up-the-host">Back up the host<a class="anchor" href="#back-up-the-host" aria-label="Link to Back up the host">#</a></h2>
+<p>Use <strong>Back Up Setup</strong> on the owner page; it includes the members and the license file. Restoring brings both back.</p>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to Limits">#</a></h2>
+<ul>
+<li><strong>Removal stops future use only.</strong> Data a member already fetched stays fetched, and anything the key let them do at the provider stays done, including minting new credentials where the key's permissions allow it (AWS IAM, admin-scoped tokens). Scope team keys.</li>
+<li><strong>The reply check is literal.</strong> An API that returns the key in a transformed form defeats it.</li>
+<li><strong>Admins are not covered.</strong> Anyone with a shell on the host as the service account or root, or with a vault passphrase, can read the keys. Removing an admin means rotating keys.</li>
+<li><strong>The host is the one place to protect.</strong> Root on it means every key. If it is down, every member's calls fail. After a restart it stays locked until an admin unlocks it.</li>
+<li><strong>A member pass is a bearer secret.</strong> On the HTTPS route the pass alone admits, from anywhere that can reach your front, until removal. On the SSH route a stolen pass also needs an accepted SSH key; malware on a member's machine usually gets both. A member's <code>team.json</code> is readable by their own programs.</li>
+<li><strong>Passes outlive locks.</strong> A lock stops every call but does not replace the passes; members are revoked by name.</li>
+<li><strong>Reachability.</strong> Members and CI must reach the host through your tailnet, proxy, tunnel or SSH. Hosted cloud agents can only use the HTTPS route, behind a public address.</li>
+<li><strong>OAuth sign-in on a headless host.</strong> The sign-in address goes to the service log instead of a browser. Give the connection a fixed callback port, forward that port from your laptop with <code>ssh -L</code> during sign-in, and open the address. Or paste a refresh token in the connection form.</li>
+<li><strong>Missing connections.</strong> Members' agents are not offered <code>request_connection</code> for the team host; a person asks an admin.</li>
+<li><strong>Back Up Setup pauses the host.</strong> While it runs, members' running calls are stopped and new ones get <code>BUSY</code>, as for one person today.</li>
+<li><strong>On the SSH route, a member process killed with <code>SIGKILL</code></strong> can leave its <code>ssh</code> forward running; a normal exit or any other signal stops it.</li>
+<li><strong>Not supported:</strong> Windows hosts and members; Touch ID and Without asking on the host.</li>
+</ul></div>
+      
+    <nav class="pager" aria-label="Previous and next pages">
+      <a class="pager-card" href="../backup-and-recovery/"><span class="pager-dir">Previous</span><span class="pager-title">Vaults, backup, and recovery</span></a>
+      <a class="pager-card pager-next" href="../troubleshooting/"><span class="pager-dir">Next</span><span class="pager-title">Troubleshooting</span></a>
+    </nav>
+  
+    </article>
+  
+  </main>
+
+  <aside class="toc" aria-label="On this page"><div class="toc-sticky"><p class="toc-label">On this page</p><nav aria-label="On this page"><ul><li class="toc-l2"><a href="#how-it-works">How it works</a></li><li class="toc-l2"><a href="#before-you-start">Before you start</a></li><li class="toc-l2"><a href="#set-up-the-host">Set up the host</a></li><li class="toc-l3"><a href="#1-create-the-service-account">1. Create the service account</a></li><li class="toc-l3"><a href="#2-install-both-packages">2. Install both packages</a></li><li class="toc-l3"><a href="#3-choose-two-ports">3. Choose two ports</a></li><li class="toc-l3"><a href="#4-run-it-as-a-service">4. Run it as a service</a></li><li class="toc-l3"><a href="#5-install-the-license">5. Install the license</a></li><li class="toc-l3"><a href="#6-open-the-owner-page">6. Open the owner page</a></li><li class="toc-l3"><a href="#7-set-up-the-route-members-use">7. Set up the route members use</a></li><li class="toc-l3"><a href="#after-a-restart">After a restart</a></li><li class="toc-l2"><a href="#route-1-https-through-your-own-front">Route 1: HTTPS through your own front</a></li><li class="toc-l2"><a href="#route-2-ssh-with-a-forward-only-account">Route 2: SSH with a forward-only account</a></li><li class="toc-l2"><a href="#add-a-person">Add a person</a></li><li class="toc-l2"><a href="#add-a-ci-job">Add a CI job</a></li><li class="toc-l2"><a href="#remove-a-member">Remove a member</a></li><li class="toc-l2"><a href="#the-log">The log</a></li><li class="toc-l2"><a href="#licenses">Licenses</a></li><li class="toc-l2"><a href="#back-up-the-host">Back up the host</a></li><li class="toc-l2"><a href="#limits">Limits</a></li></ul></nav></div></aside>
+</div>
+
+<script id="docs-search-index" type="application/json">[{"slug":"overview","title":"Overview","summary":"How BlindDrop keeps API keys out of agent context, and where its security boundary ends.","headings":[{"id":"how-it-works","title":"How it works"},{"id":"what-blinddrop-protects-against","title":"What BlindDrop protects against"},{"id":"what-blinddrop-does-not-protect-against","title":"What BlindDrop does not protect against"},{"id":"next-steps","title":"Next steps"}]},{"slug":"install","title":"Install","summary":"Download the desktop app or optional CLI, and review current signing and platform status.","headings":[{"id":"mac-app-recommended","title":"Mac app (recommended)"},{"id":"upgrading-the-mac-app","title":"Upgrading the Mac app"},{"id":"linux-desktop-app-deb-zip","title":"Linux desktop app (.deb / .zip)"},{"id":"windows-desktop-app-early-portable-zip-untested-on-windows","title":"Windows desktop app (early portable .zip, untested on Windows)"},{"id":"optional-cli","title":"Optional CLI"},{"id":"platform-and-license-status","title":"Platform and license status"},{"id":"building-from-source","title":"Building from source"},{"id":"uninstall","title":"Uninstall"},{"id":"next-step","title":"Next step"}]},{"slug":"quick-start","title":"Quick start","summary":"Create a vault, add a service, connect your agent app, and run your first authenticated call.","headings":[{"id":"with-the-mac-app","title":"With the Mac app"},{"id":"1-create-a-vault","title":"1. Create a vault"},{"id":"2-add-a-service","title":"2. Add a service"},{"id":"3-connect-your-agent-app","title":"3. Connect your agent app"},{"id":"4-make-your-first-authenticated-call","title":"4. Make your first authenticated call"},{"id":"daily-routine-from-here","title":"Daily routine from here"},{"id":"with-the-cli-optional","title":"With the CLI (optional)"},{"id":"whats-next","title":"What's next"}]},{"slug":"comparison","title":"How BlindDrop compares","summary":"Path-by-path comparison with 1Password, Sallyport, OneCLI, Infisical Agent Vault, Varlock, 1Claw, Composio, and sandboxes.","headings":[{"id":"the-short-version","title":"The short version"},{"id":"path-by-path-comparison","title":"Path-by-path comparison"},{"id":"cost-custody-and-setup-at-a-glance","title":"Cost, custody, and setup at a glance"},{"id":"tool-by-tool-notes-and-sources","title":"Tool-by-tool notes and sources"},{"id":"1password","title":"1Password"},{"id":"sallyport","title":"Sallyport"},{"id":"onecli","title":"OneCLI"},{"id":"infisical-agent-vault","title":"Infisical Agent Vault"},{"id":"varlock","title":"Varlock"},{"id":"1claw","title":"1Claw"},{"id":"composio","title":"Composio"},{"id":"sandboxed-and-cloud-environments","title":"Sandboxed and cloud environments"},{"id":"where-other-tools-win","title":"Where other tools win"},{"id":"what-blinddrop-does-not-claim-as-proven-yet","title":"What BlindDrop does not claim as proven yet"}]},{"slug":"services","title":"Adding services","summary":"Bundled templates, testing connections, typed secrets, groups, .env import, and Custom definitions.","headings":[{"id":"add-a-service-from-a-template","title":"Add a service from a template"},{"id":"popular-templates","title":"Popular templates"},{"id":"more-templates","title":"More templates"},{"id":"test-a-connection","title":"Test a connection"},{"id":"secrets-fields-and-reuse","title":"Secrets, fields, and reuse"},{"id":"reference-syntax","title":"Reference syntax"},{"id":"import-a-env-file","title":"Import a .env file"},{"id":"organize-with-groups","title":"Organize with groups"},{"id":"custom-connections-and-json-definitions","title":"Custom connections and JSON definitions"},{"id":"example-two-credentials-in-a-json-body","title":"Example: two credentials in a JSON body"},{"id":"mutual-tls-private-cas-and-private-origins","title":"Mutual TLS, private CAs and private origins"},{"id":"modal-functions","title":"Modal Functions"}]},{"slug":"agent-apps","title":"Connecting agent apps","summary":"Claude Code, Codex, Grok Build, Gemini CLI, other MCP hosts, plugins, and guard hooks.","headings":[{"id":"supported-agent-apps","title":"Supported agent apps"},{"id":"claude-code","title":"Claude Code"},{"id":"pre-approve-tools-and-add-deny-rules-optional","title":"Pre-approve tools and add deny rules (optional)"},{"id":"loading-the-plugin-from-a-plugin-directory","title":"Loading the plugin from a plugin directory"},{"id":"codex","title":"Codex"},{"id":"grok-build-formerly-cursor","title":"Grok Build (formerly Cursor)"},{"id":"gemini-cli","title":"Gemini CLI"},{"id":"other-agent-apps","title":"Other agent apps"},{"id":"what-happens-when-an-agent-calls-blinddrop","title":"What happens when an agent calls BlindDrop"},{"id":"what-the-guard-hook-covers","title":"What the guard hook covers"},{"id":"manual-cli-mcp-setups-without-the-mac-app","title":"Manual CLI MCP setups (without the Mac app)"}]},{"slug":"programs-and-sdks","title":"Programs and SDKs","summary":"Wrap scripts and official SDKs (including streaming) with run --app and run.","headings":[{"id":"agent-run-commands-run-app","title":"Agent-run commands (run --app)"},{"id":"sandboxed-shells","title":"Sandboxed shells"},{"id":"owner-terminal-commands-run","title":"Owner-terminal commands (run)"},{"id":"runnable-examples","title":"Runnable examples"},{"id":"ordinary-http-client","title":"Ordinary HTTP client"},{"id":"official-anthropic-sdk-with-streaming","title":"Official Anthropic SDK with streaming"},{"id":"what-fits-and-what-does-not","title":"What fits, and what does not"}]},{"slug":"unlocking-and-locking","title":"Unlocking, Touch ID, and locking","summary":"Multiple vaults, Passphrase / Touch ID / Without asking modes, and automatic locking.","headings":[{"id":"multiple-vaults","title":"Multiple vaults"},{"id":"unlocking-vaults","title":"Unlocking vaults"},{"id":"when-an-agent-calls-a-locked-connection","title":"When an agent calls a locked connection"},{"id":"unlock-modes-desktop-app","title":"Unlock modes (desktop app)"},{"id":"how-touch-id-and-without-asking-behave","title":"How Touch ID and Without asking behave"},{"id":"automatic-locking-desktop-app","title":"Automatic locking (desktop app)"},{"id":"per-vault-overrides","title":"Per-vault overrides"},{"id":"lock-all-closing-the-window-and-quit","title":"Lock All, closing the window, and Quit"}]},{"slug":"oauth","title":"OAuth sign-ins","summary":"Browser PKCE consent with Save and connect, provider notes, token rotation, and CLI login.","headings":[{"id":"what-the-provider-needs","title":"What the provider needs"},{"id":"sign-in-from-the-app","title":"Sign in from the app"},{"id":"behavior-during-sign-in","title":"Behavior during sign-in"},{"id":"re-authorizing-with-sign-in-again","title":"Re-authorizing with Sign in again…"},{"id":"provider-setup-notes","title":"Provider setup notes"},{"id":"github-oauth-app","title":"GitHub (OAuth app)"},{"id":"google-apis","title":"Google APIs"},{"id":"dropbox","title":"Dropbox"},{"id":"token-caching-rotation-and-errors","title":"Token caching, rotation, and errors"},{"id":"cli-oauth-login","title":"CLI OAuth login"}]},{"slug":"backup-and-recovery","title":"Vaults, backup, and recovery","summary":"Vault file locations, setup backups, fresh-install restore, passphrase changes, and Activity.","headings":[{"id":"where-blinddrop-stores-its-files","title":"Where BlindDrop stores its files"},{"id":"back-up-your-entire-setup","title":"Back up your entire setup"},{"id":"restore-a-setup-backup","title":"Restore a setup backup"},{"id":"export-a-single-encrypted-vault","title":"Export a single encrypted vault"},{"id":"locate-a-moved-vault-file","title":"Locate a moved vault file"},{"id":"change-a-vault-passphrase","title":"Change a vault passphrase"},{"id":"in-the-mac-app-or-browser-ui","title":"In the Mac app or browser UI"},{"id":"with-the-cli","title":"With the CLI"},{"id":"if-you-forget-a-passphrase","title":"If you forget a passphrase"},{"id":"activity-log","title":"Activity log"}]},{"slug":"team","title":"BlindDrop Team","summary":"Run one team host that holds the team's keys, add and remove members, CI jobs, licenses and limits.","headings":[{"id":"how-it-works","title":"How it works"},{"id":"before-you-start","title":"Before you start"},{"id":"set-up-the-host","title":"Set up the host"},{"id":"1-create-the-service-account","title":"1. Create the service account"},{"id":"2-install-both-packages","title":"2. Install both packages"},{"id":"3-choose-two-ports","title":"3. Choose two ports"},{"id":"4-run-it-as-a-service","title":"4. Run it as a service"},{"id":"5-install-the-license","title":"5. Install the license"},{"id":"6-open-the-owner-page","title":"6. Open the owner page"},{"id":"7-set-up-the-route-members-use","title":"7. Set up the route members use"},{"id":"after-a-restart","title":"After a restart"},{"id":"route-1-https-through-your-own-front","title":"Route 1: HTTPS through your own front"},{"id":"route-2-ssh-with-a-forward-only-account","title":"Route 2: SSH with a forward-only account"},{"id":"add-a-person","title":"Add a person"},{"id":"add-a-ci-job","title":"Add a CI job"},{"id":"remove-a-member","title":"Remove a member"},{"id":"the-log","title":"The log"},{"id":"licenses","title":"Licenses"},{"id":"back-up-the-host","title":"Back up the host"},{"id":"limits","title":"Limits"}]},{"slug":"troubleshooting","title":"Troubleshooting","summary":"Fixes organized by error code and symptom.","headings":[{"id":"macos-blocks-opening-blinddrop-unidentified-developer","title":"macOS blocks opening BlindDrop (\"unidentified developer\")"},{"id":"blinddrop-says-it-did-not-start","title":"BlindDrop says it did not start"},{"id":"touch-id-without-asking-turned-off-after-the-upgrade-to-071","title":"Touch ID / Without asking turned off after the upgrade to 0.7.1"},{"id":"blinddrop-070-opens-no-vault-after-going-back-from-071","title":"BlindDrop 0.7.0 opens no vault after going back from 0.7.1"},{"id":"agent-returns-vaultlocked-or-timed-out-waiting-for-unlock","title":"Agent returns VAULT_LOCKED or timed out waiting for unlock"},{"id":"agent-says-agent-access-is-turned-off-in-blinddrop","title":"Agent says \"Agent access is turned off in BlindDrop\""},{"id":"agent-says-blinddrops-agent-endpoint-did-not-start-within-8-seconds-or-blinddrop-is-not-running","title":"Agent says \"BlindDrop's agent endpoint did not start within 8 seconds\" or \"BlindDrop is not running\""},{"id":"connection-fails-with-secretinvalid","title":"Connection fails with SECRET_INVALID"},{"id":"oauth-connection-fails-with-signinrefused-or-provider-returned-no-refresh-token","title":"OAuth connection fails with SIGN_IN_REFUSED or \"provider returned no refresh token\""},{"id":"request-fails-with-responseblocked","title":"Request fails with RESPONSE_BLOCKED"},{"id":"agent-does-not-see-blinddrops-tools-or-sees-them-twice","title":"Agent does not see BlindDrop's tools — or sees them twice"},{"id":"run-app-fails-inside-claude-code-or-codex","title":"run --app fails inside Claude Code or Codex"},{"id":"portunavailable-error","title":"PORT_UNAVAILABLE error"},{"id":"modal-connection-fails-with-upstreamerror-or-unsupportedoperation","title":"Modal connection fails with UPSTREAM_ERROR or UNSUPPORTED_OPERATION"},{"id":"a-registered-vault-shows-file-missing","title":"A registered vault shows \"File missing\""},{"id":"touch-id-without-asking-shows-unreadable","title":"Touch ID / Without asking shows \"Unreadable\""},{"id":"forgot-vault-passphrase","title":"Forgot vault passphrase"}]},{"slug":"reference","title":"Reference","summary":"MCP tools, all 27 error codes, CLI commands, settings fields, shortcuts, and limits.","headings":[{"id":"mcp-tools","title":"MCP tools"},{"id":"listconnections","title":"list_connections"},{"id":"executehttp","title":"execute_http"},{"id":"invokemodalfunction","title":"invoke_modal_function"},{"id":"requestconnection","title":"request_connection"},{"id":"error-codes","title":"Error codes"},{"id":"cli-commands","title":"CLI commands"},{"id":"settings-fields","title":"Settings fields"},{"id":"keyboard-shortcuts","title":"Keyboard shortcuts"},{"id":"limits","title":"Limits"},{"id":"requests-and-responses","title":"Requests and responses"},{"id":"agent-mcp-blinddrop-agent-timing","title":"Agent MCP (blinddrop agent) timing"},{"id":"vault-and-configuration-limits","title":"Vault and configuration limits"}]}]</script>
+<script src="../app.js" defer></script>
+</body>
+</html>
